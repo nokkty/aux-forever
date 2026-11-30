@@ -179,7 +179,7 @@ function SlashCmdList.AUX(command)
         else
             aux.set_alt_inventory(not aux.account_data.alt_inventory)
         end
-        aux.print('alt inventory tracking ' .. status(aux.account_data.alt_inventory) .. (aux.account_data.alt_inventory and ': records bags, bank (once opened), and mail (once opened) per character' or ''))
+        aux.print('alt inventory tracking ' .. status(aux.account_data.alt_inventory) .. (aux.account_data.alt_inventory and ': records bags, bank (once opened), active AH listings, and mail (once opened) per character' or ''))
     elseif arguments[1] == 'post' and arguments[2] == 'duration' and post_duration_code(arguments[3]) then
         -- Forever: accepts the hours of the auction house's options (e.g. 12, 24, 48)
         aux.account_data.post_duration = post_duration_code(arguments[3])

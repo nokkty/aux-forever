@@ -233,7 +233,7 @@ end
 -- The player's own entry in an owners list is the string "player"
 local function seller(result, own)
     if own then
-        return UnitName'player'
+        return (aux.player_name())
     elseif #result.owners == 1 and result.owners[1] ~= 'player' then
         return result.owners[1]
     end
@@ -349,7 +349,8 @@ function M.replicate_record(index)
     end
     set_prices(record, bid_amount > 0 and bid_amount + min_increment or min_bid, bid_amount, buyout_price)
     record.min_increment = min_increment
-    record.high_bidder = (high_bidder == true or high_bidder == UnitName'player') or nil
+    local full_name, first_name = aux.player_name()
+    record.high_bidder = (high_bidder == true or high_bidder == full_name or high_bidder == first_name) or nil
     record.owner = owner
     record.duration = duration_from_band(C_AuctionHouse.GetReplicateItemTimeLeft(index))
     record.sale_status = sale_status
@@ -408,7 +409,7 @@ function M.owned_record(owned)
     set_prices(record, 0, bid, buyout)
     record.start_price = bid > 0 and bid or buyout
     record.high_bidder = owned.bidder
-    record.owner = UnitName'player'
+    record.owner = (aux.player_name())
     record.sale_status = owned.status == Enum.AuctionStatus.Sold and 1 or 0
     record.duration = owned.timeLeftSeconds and duration_from_seconds(owned.timeLeftSeconds) or duration_from_band(owned.timeLeft)
     signatures(record)

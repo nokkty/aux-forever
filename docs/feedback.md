@@ -165,16 +165,27 @@ For whoever fixes or builds from it:
 | [FB-056](#fb-056-many-lua-errors-warning-during-a-dungeon-possibly-on-conjured-water) | 2026-11-20 | user_kc0ds7pqedmptpep | bug | Other | S1 | Many Lua errors warning during a dungeon, possibly when conjured water was created | fixed 0.9 (released 2026-11-22) |
 | [FB-057](#fb-057-settings-interface-accessible-outside-the-auction-house-options--addons) | 2026-11-20 | LLanwrst, jebbush | request | Settings | n/a | Settings interface accessible outside the auction house (Options > AddOns) | built 0.9 (released 2026-11-22) |
 | [FB-058](#fb-058-toggle-to-show-tooltip-prices-for-the-whole-stack-by-default) | 2026-11-20 | jebbush | request | Settings | n/a | Toggle to show tooltip prices for the whole stack by default (flipping Shift) | built 0.9 (released 2026-11-22) |
-| [FB-059](#fb-059-show-how-much-merchants-favor-a-waylaid-crate-offers) | 2026-11-20 | sarrathsilentstrider | request | Other | n/a | Show how much Merchant's Favor a Waylaid Crate offers in its tooltip | planned 0.9.1 (with FB-042; mockup first) |
+| [FB-059](#fb-059-show-how-much-merchants-favor-a-waylaid-crate-offers) | 2026-11-20 | sarrathsilentstrider | request | Other | n/a | Show how much Merchant's Favor a Waylaid Crate offers in its tooltip | planned 0.9.2 (with FB-042; mockup first) |
 | [FB-060](#fb-060-show-best-items-to-farm-like-goldscout) | 2026-11-20 | XtreamCoder | request | Other | n/a | Show best items to farm, like GoldScout | wont-fix (not in auxForever; potential separate optional-dependency addon later) |
 | [FB-061](#fb-061-toggle-to-hide-the-materials-and-profit-line-in-the-professions-window) | 2026-11-20 | LLanwrst | request | Recipe search | n/a | Toggle to hide the Materials and profit line in the Professions window | built 0.9 (released 2026-11-22) |
 | [FB-062](#fb-062-option-for-right-clicking-a-bag-item-to-always-open-the-post-tab) | 2026-11-20 | rokstar8872, deep_structure, bubbledn42 | request | Post | n/a | Option for right-clicking a bag item to always open the Post tab (like default AH) | built 0.9 (released 2026-11-22) |
 | [FB-063](#fb-063-keybinds-for-buying-confirming-and-declining) | 2026-11-20 | khorrs | request | Buy bar | n/a | Keybinds for buying, confirming and declining | built 0.9 (released 2026-11-22) |
 | [FB-064](#fb-064-tooltip-word-search-ignores-stats-on-generic-green-random-suffix-gear) | 2026-11-22 | RushJet1 | bug | Search | S2 | Tooltip-word search ignores stats on generic green random-suffix gear ("of the Channeler") | fixed 0.9 (released 2026-11-22) |
-| [FB-065](#fb-065-sniper-stopped-showing-deals-even-after-changing-thresholds) | 2026-11-22 | marcus4555 | bug | Sniper | S1 | Sniper stopped showing deals even after changing thresholds | new |
+| [FB-065](#fb-065-sniper-stopped-showing-deals-even-after-changing-thresholds) | 2026-11-22 (follow-up 2026-11-23) | marcus4555 | bug | Sniper / Overall (SavedVariables) | S1 | Sniper stopped showing deals even after changing thresholds (`GetRealmName()` subrealm/blanking split) | fixed 0.9.1 build 2 (testing) |
 | [FB-066](#fb-066-setting-to-pick-default-buy-quantity-1-vs-full-stack) | 2026-11-22 | user_ivpyccljovcjne72 | request | Buy bar | n/a | Setting to pick default buy quantity (1 vs full stack) | built 0.9 (released 2026-11-22) |
 | [FB-067](#fb-067-posting-2-gear-items-lists-both-but-aux-reports-posted-1-of-2-and-leaves-1-in-the-post-tab) | 2026-11-23 | Tyler | bug | Post | S2 | Posting 2+ gear items lists all of them but aux reports "Posted (N-1) of N" and leaves 1 in the Post tab | fixed 0.9.0.1 (released 2026-11-23) |
 | [FB-068](#fb-068-is-one-button-buy-compatible-with-point-blank-sniper) | 2026-11-23 | potado_guy_99 | question | Sniper | n/a | Is the "one-button-buy" feature compatible with Point Blank Sniper? | new (reply drafted; Sniper research logged) |
+| [FB-069](#fb-069-a-buy-and-sell-ledger-for-tracking-investments) | 2026-11-23 | slobbylimulator6900 | request | Other | n/a | A buy and sell ledger (transaction history) for tracking investments | planned 0.9.2 (History pop-out Option A approved 2026-11-29) |
+| [FB-070](#fb-070-item-tracking-across-characters-in-the-tooltip-like-tsm) | 2026-11-23 | deep_structure | request | Other | n/a | Item tracking across characters in the tooltip (how many and which character) | built 0.9.1 build 2 (with AH counts; testing) |
+| [FB-071](#fb-071-single-item-listing-button-and-keeping-post-quantity-from-resetting-to-max) | 2026-11-25 | user_xfnva6wai40ziruy | request | Post | n/a | Button to list a single item and stop Post quantity resetting back to Max after posting | built 0.9.1 build 2 (keeps typed partial qty; testing) |
+| [FB-072](#fb-072-waylaid-crate-apprentice-curiosities-missing-cheapest-fill-price-in-tooltip) | 2026-11-25 | sarrathsilentstrider | bug | Other | S3 | Waylaid Crate: Apprentice Curiosities missing "Cheapest fill price" in bag and AH tooltips | fixed 0.9.1 build 2 (testing) |
+| [FB-073](#fb-073-blizzard-ui-button-shows-a-distorted-window-1-scale-conflict-with-skins-and-tsm) | 2026-11-29 | user_dukecs8kvla8mj40, marstech1 | bug | Window | S2 | Blizzard UI button shows a distorted/garbled window and warped tabs (1% scale conflict with UI skins and TSM) | fixed 0.9.1 build 2 (testing) |
+| [FB-074](#fb-074-30-day-price-history-graph-showing-price-movements) | 2026-11-29 | user_ocz0x8hzb0rkl7me | request | Other | n/a | A graphic price history graph showing 30+ days of price movements | planned 0.9.2 (History pop-out Option A approved 2026-11-29) |
+| [FB-075](#fb-075-keybind-to-buy-all-units-of-the-selected-commodity-tier) | 2026-11-29 | larilille | request | Buy bar | n/a | A keybind to buy all units of the selected commodity price tier without typing the quantity | planned 0.9.2 |
+| [FB-076](#fb-076-recipe-item-tooltips-show-the-crafted-items-value-instead-of-the-recipe-itself) | 2026-11-29 | reebs071 | bug | Other | S2 | Recipe item tooltips show the crafted item's Value/Vendor/Owned instead of the recipe itself | fixed 0.9.1 build 2 (testing) |
+| [FB-077](#fb-077-total-column-in-the-auctions-tab-qty-x-price-per-item) | 2026-11-29 | ThePurplePhoenixx | request | Auctions | n/a | Add a Total column (qty x price per item) in the Auctions tab | built 0.9.1 build 2 (testing) |
+| [FB-078](#fb-078-bagpad-addon-integration-for-ah-prices-in-backpack-detail-panel) | 2026-11-29 | user_jl76jdehc3cd9mqn | request | Other | n/a | Work with BagPad Forever addon so AH prices show on backpack items | new (researched; BagPad reads Auctionator.API.v1) |
+| [FB-079](#fb-079-recipe-profit-list-window-across-all-known-recipes-like-auctionmaster) | 2026-11-29 | user_8x4058mi6z7xu8yp | request | Recipe search | n/a | A window viewing a sortable list of crafting profits across all known recipes (like AuctionMaster) | new |
 
 ## Players
 
@@ -202,8 +213,8 @@ Who gives feedback, so a reader can weigh it. Add a player the first time they a
 - **daland**: CurseForge commenter (CurseForge name; in-game name unknown). Reported FB-014, FB-015
   and FB-016 in three comments the same day. Also uses Auctionator and compares aux with it.
 - **sarrathsilentstrider**: CurseForge commenter (CurseForge name; in-game name unknown).
-  Reported FB-017, asked for FB-018, praised in FB-019, reported FB-021, FB-022 and FB-044, asked
-  for FB-059. Plays in the Classic theme.
+  Reported FB-017, asked for FB-018, praised in FB-019, reported FB-021, FB-022, FB-044 and
+  FB-072, asked for FB-059. Plays in the Classic theme.
 - **Kortan**: told Tyler directly (Tyler's retelling, not his own words). Asked for FB-023. Knows
   TSM well, including its alt inventory data. Spelling of the in-game name not yet confirmed.
 - **Harro22**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for FB-020.
@@ -211,7 +222,8 @@ Who gives feedback, so a reader can weigh it. Add a player the first time they a
   FB-064. Writes search text by hand (`armor/mail/chest/usable/strength`,
   `armor/miscellaneous/finger/spell`).
 - **deep_structure**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for
-  FB-026 and FB-035, reported FB-037, seconded FB-062. Uses the Sniper and crafts.
+  FB-026, FB-035 and FB-070, reported FB-037, seconded FB-062, praised 0.9 changes ("mate youve
+  made some insane changes"). Uses the Sniper, crafts, and previously used TSM.
 - **blackmyin**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for FB-038.
 - **Swiftwren**: CurseForge commenter (CurseForge name; in-game name unknown). Reported FB-036
   (two comments, the second with an example: Invoker's Cord). Uses the Sniper, buys deals and
@@ -251,12 +263,37 @@ Who gives feedback, so a reader can weigh it. Add a player the first time they a
 - **rokstar8872**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for FB-062.
 - **bubbledn42**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for FB-062
   (specifically from the Auctions tab).
-- **marcus4555**: CurseForge commenter (CurseForge name; in-game name unknown). Reported FB-065.
-  Heavy Sniper user (326 ignored items).
+- **marcus4555**: CurseForge commenter (CurseForge name; in-game name unknown). Reported FB-065 and
+  diagnosed the `GetRealmName()` subrealm SavedVariables split. Heavy Sniper user (326 ignored
+  items) who inspected `SavedVariables`.
 - **user_ivpyccljovcjne72**: CurseForge commenter (a name CurseForge generated; in-game name
   unknown). Asked for FB-066; closed with "Great addon."
 - **potado_guy_99**: CurseForge commenter (CurseForge name; in-game name unknown). Asked FB-068;
   uses Point Blank Sniper.
+- **slobbylimulator6900**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for
+  FB-069 (a buy and sell ledger for investments).
+- **user_xfnva6wai40ziruy**: CurseForge commenter (a name CurseForge generated; in-game name
+  unknown). Used original aux since 2017 on Elysium/Light's Hope. Asked for FB-071 (single-item
+  listing and keeping post quantity from resetting back to Max).
+- **user_dukecs8kvla8mj40**: CurseForge commenter (a name CurseForge generated; in-game name
+  unknown). Reported FB-073 ("Super cool addon", Blizzard UI window distorted/warped).
+- **user_ocz0x8hzb0rkl7me**: CurseForge commenter (a name CurseForge generated; in-game name
+  unknown). Asked for FB-074 (30+ day graphic price history chart); praised aux ("the best
+  Auctioning Addon!").
+- **marstech1**: CurseForge commenter (CurseForge name; in-game name unknown). Reported FB-073 with
+  root-cause diagnosis and a local `aux-addon.lua` fix; uses aux alongside TSM and EllesmereUI
+  ("Love the addon, it's my favorite for buying and one-off sells").
+- **larilille**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for FB-075
+  (keybind to buy all units of the selected commodity tier).
+- **reebs071**: CurseForge commenter (CurseForge name; in-game name unknown). Reported FB-076
+  (recipe tooltips showing the crafted item's value instead of the recipe's own value).
+- **ThePurplePhoenixx**: CurseForge commenter (CurseForge name; in-game name unknown). Asked for
+  FB-077 (Total column in the Auctions tab); opened with "Love this addon."
+- **user_jl76jdehc3cd9mqn**: CurseForge commenter (a name CurseForge generated; in-game name
+  unknown). Switched from Auctionator to auxForever and uses BagPad Forever; asked for FB-078.
+- **user_8x4058mi6z7xu8yp**: CurseForge commenter (a name CurseForge generated; in-game name
+  unknown). Prefers auxForever's interface over AuctionMaster and misses AuctionMaster's recipe
+  profit window (FB-079).
 - **Garsterson**: Tyler's brother. Found the gear posting error fixed in 0.1.1 (earlier docs call
   him "Tyler's brother"). His feedback so far reaches the log as Tyler's retelling, not his own
   words.
@@ -3145,44 +3182,83 @@ Ask Tyler: none (passed in game).
 
 ### FB-065: Sniper stopped showing deals even after changing thresholds
 
-- Received: 2026-11-22 (posted 19 hours before Tyler's screenshot)
+- Received: 2026-11-22 (posted 19 hours before Tyler's screenshot); follow-up 2026-11-23 (`marcus4555`
+  reply posted 14 hours before Tyler's screenshot)
 - From: marcus4555 (1 report)
 - Where: CurseForge comment on the auxForever project page
-- Source: [source](feedback/sources/2026-11-22-curseforge-comments.md)
-- Version: likely 0.8.2.2 (released 2026-11-20; "as of today")
+- Source: [2026-11-22](feedback/sources/2026-11-22-curseforge-comments.md), [2026-11-23](feedback/sources/2026-11-23-curseforge-comments.md)
+- Version: likely 0.8.2.2 (released 2026-11-20; "as of today" on 2026-11-21)
 - Type: bug
-- Area: Sniper
-- Severity: S1 (Sniper shows zero deals for this player)
-- Status: new (needs diagnostic details from player)
-- Proposed: investigate once player answers; check against 0.9 Build 1 throttle-timeout fix
+- Area: Sniper / Overall (SavedVariables realm key)
+- Severity: S1 (Sniper shows zero deals for this player; affects SavedVariables history, post
+  prices, favorites/recent searches, character settings, and alt inventory across all players)
+- Status: fixed 0.9.1 build 2 (Region-Ruleset SavedVariables key, Forever surname support, and safe one-time migration; testing in game)
+- Proposed: urgent hotfix (`0.9.0.2`) or `0.9.1` once E12 confirms Forever's `C_GameRules` /
+  region values in game
 
-Said:
+Said (2026-11-22):
 > Recently, as of today, the "Sniper" functionality has broke for me. I have ignore 326 items, but that shouldnt prevent all items to show as deals with different parameters / threshold for "at most" and "profit of at least".
 
-Steps / setup: Sniper running with 326 ignored items; changing "at most" and "profit at least"
-still produces no deals.
+Said (follow-up 2026-11-23, in reply to `@tyehampton investigating.`):
+> @tyehampton The issue seems to be with what this Aux addon determines the realm to be as with getRealmName. In Forever there are several subrealms under the same region + playtype. So my subrealm had changed from data to savedvariables and thus fetching an empty table each time. A fix would be to treat all of the subrealms as one parent realm.
 
-Tyler's notes: none yet.
+Steps / setup: Sniper running with 326 ignored items; changing "at most" and "profit at least"
+still produces no deals. Player inspected `SavedVariables` and saw their data stored under an older
+subrealm while `GetRealmName()` resolved to a different/empty table.
+
+Tyler's notes: replied `@marcus4555 investigating.` on CurseForge (2026-11-22); passed the follow-up
+screenshot on 2026-11-23.
 
 Recorder's notes:
-- Fact (code, `v0.8.2.1..v0.8.2.2` diff): the only Sniper browsing changes in 0.8.2.2 were
-  `queries = {{blizzard_query = {quality = 1}}}` (skipping gray items; tested in game by Tyler in
-  0.8.2.2 build 2, returning 25,187 items and 70 deals) and `ROUND_PAUSE = 1`.
-- Fact (code, `tabs/sniper/core.lua:507-516`): ignored entries are matched by exact version key or
-  exact `price_key` (`itemID:ending`), so 326 entries cannot block unrelated items.
-- Fact (code, `core/scan.lua` in 0.8.2.2 vs 0.9 Build 1): in 0.8.2.2, `wait_throttle()` had no
-  timeout when Forever's `IsThrottledMessageSystemReady()` froze (**Seen** by Tyler on 2026-11-20/21),
-  which left Sniper silently stuck on "first round, reading the item list..." forever with 0 deals
-  even when thresholds were edited. Fixed in 0.9 Build 1 (10-second `THROTTLE_TIMEOUT`).
-- Other possible causes on 0.8.2.2 (inference, unconfirmed without player details): fewer than 3
-  days of Full scans on the current realm/faction (`MIN_DAYS = 3`, though that shows a notice under
-  Start), a Lua error aborting the round, or `AUCTION_HOUSE_BROWSE_FAILURE` / empty browse result.
+- Fact (`[Code]`, `auxForever/aux-addon.lua:161-182`): auxForever keys `aux.character`, `aux.realm`,
+  and `aux.faction` directly by `GetRealmName()`:
+  - `aux.character[format('%s|%s', GetRealmName(), UnitName'player')]`
+  - `aux.realm[GetRealmName()]` (`characters`, `recent_searches`, `favorite_searches`)
+  - `aux.faction[format('%s|%s', GetRealmName(), UnitFactionGroup 'player')]` (`history`, `post`,
+    `inventory`)
+- Fact (`[Code]`, `Gethe/wow-ui-source`, branch `forever`, commit `734f065`, build `1.60.1.71037` on
+  2026-11-20): Blizzard updated `Blizzard_FriendsFrame/Camelot/FriendsFrame.lua` to remove
+  `playerRealmName = GetRealmName()` and `realmID ~= 0` checks in favor of
+  `C_BattleNet.IsGameAccountOnSameRealm` / `hasRealmInfo`.
+- Fact (`[Outside]`, `r/wowaddons`, `AltStable` #412/#413, `TitanLayer` 1.3.0, 2026-11-20/21):
+  since Forever build `1.60.1.71037` (Nov 20, to block targeted layer-swapping addons),
+  `GetRealmName()` and `GetNormalizedRealmName()` return `""` (empty string) and `GetRealmID()`
+  returns `0`. Previously, Forever used multiple backend subrealm names per region + ruleset (such
+  as `CAMWOW US1 Realm 1 PvE`, `CAMWOW US1 Realm 2 PvE`) that share one auction house.
+- Why this broke Sniper (and SavedVariables) for `marcus4555` and other players:
+  1. When `GetRealmName()` changed (either across subrealms before Nov 20, or to `""` on Nov 20),
+     `aux.faction` switched from `"<subrealm>|Faction"` to `"|Faction"` (a brand-new empty table),
+     so `history` had fewer than `MIN_DAYS = 3` days of scans and Sniper showed 0 deals.
+  2. It also leaves `aux.realm` (`recent_searches`, `favorite_searches`), `aux.faction` (`post`
+     prices, `inventory`), and `aux.character` (`bid_auction_ids`, tooltip settings) stranded under
+     the old subrealm key.
+  3. Worse, with `GetRealmName() == ""`, characters in the same region and faction across **different**
+     rulesets (e.g. PvE Horde and PvP Horde or Hardcore) collide into the exact same `""` and
+     `"|Horde"` tables, mixing separate auction houses.
+- Fact (`[Code]`, `Gethe/wow-ui-source` `GameRulesDocumentation.lua` and `Ketho/BlizzardInterfaceResources`
+  `LuaEnum.lua`, branch `forever`): Forever exposes `C_GameRules.IsGameRuleActive(rule)` and
+  `Enum.GameRule` (`HardcoreRuleset = 10`, `PvPRuleset = 213`, `RPRuleset = 214`), alongside
+  `GetCurrentRegionName()` / `GetCurrentRegion()`.
+- Fact (`[Seen]`, 2026-11-25, Experiment E12 in `docs/forever-auction-house.md`): live Forever
+  returns a blank string from `GetRealmName()`, `"US"` / `1` / `"US"` from `GetCurrentRegionName()` /
+  `GetCurrentRegion()` / `GetCVar("Portal")`, working booleans from `C_GameRules.IsGameRuleActive`
+  for `HardcoreRuleset`, `PvPRuleset`, and `RPRuleset`, a non-nil second return (surname) from
+  `UnitName("player")`, and a non-nil whitespace `CHARACTERNAME_SURNAME_SEPARATOR`.
+- Proposed fix:
+  1. Key Forever's parent "realm" by `Region|Ruleset` (e.g. `US|Normal`, `US|PvP`, `US|RP`, `US|RPPvP`,
+     `US|Hardcore`) via `GetCurrentRegionName()` / `GetCVar("Portal")` +
+     `C_GameRules.IsGameRuleActive(...)` (with safe fallbacks), and include character surnames when
+     present (`select(2, UnitName("player"))` joined with `CHARACTERNAME_SURNAME_SEPARATOR`) so alts
+     sharing a first name do not collide.
+  2. One-time safe migration in `AUX_LOADED` so players keep their existing `history`, `post`
+     prices, `favorite_searches`, `recent_searches`, `inventory`, and `character_data` from prior
+     subrealm and blank-realm keys without blindly merging two different rulesets.
 
-Unknowns: what Sniper's status line next to Start/Stop says while running, whether any Full-scan
-notice shows under Start, and whether any Lua error appears.
+Unknowns: whether any character data written under the blank realm key since Nov 20 already mixed
+multiple rulesets, and whether `C_AuctionHouse` `owners` strings include character surnames.
 
-Ask Tyler: reply asking those three quick diagnostic questions and note 0.9 already fixes the AH
-throttle freeze.
+Ask Tyler: confirm whether to ship this as an urgent `0.9.0.2` hotfix (and merge into `0.9.1`) or
+build it into `0.9.1 build 2`.
 
 ### FB-066: Setting to pick default buy quantity (1 vs full stack)
 
@@ -3294,6 +3370,464 @@ Recorder's notes:
 Unknowns: whether they meant auxForever's one-click Buy button or the 0.9 Buy keybinds; the answer ("only inside auxForever's own tabs") covers both cleanly.
 
 Ask Tyler: none (reply drafted above if you want to post it on CurseForge).
+
+### FB-069: A buy and sell ledger for tracking investments
+
+- Received: 2026-11-23 (comment posted 7 hours before screenshot)
+- From: slobbylimulator6900 (1 request)
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-23-curseforge-comments.md)
+- Version: unknown
+- Type: request
+- Area: Other (Ledger / transaction history)
+- Severity: n/a
+- Status: planned 0.9.2 (Option A History pop-out mockup approved by Tyler 2026-11-29: `docs/mockups/history-popout-2026-11-29.html`)
+- Proposed: `0.9.2` (approved by Tyler 2026-11-29)
+
+Said:
+> Can we get a ledger/buy and sell history, as in a full on ledger? That would go a long way to helping the add function better for investments. Apologies if I've missed this feature and it is already there.
+
+Steps / setup: player wants a full buy and sell ledger / transaction history inside auxForever to
+track investments (cost basis, sales, net profit).
+
+Tyler's notes (2026-11-29): approved Option A (`docs/mockups/history-popout-2026-11-29.html`) for
+`0.9.2` combined with `FB-074` in a floating **History** pop-out window (top-right button next to
+Settings gear + `/aux history`). Always opens to **Ledger** first; keep it clean (3 summary cards +
+Trades / By Item table, no Ledger chart); record auction buys and sales automatically (on by
+default, 180-day auto-trim) plus expired/cancelled counts per item; add an opt-in **Your Avg Buy**
+switch under Settings > Tooltip Lines (off by default).
+
+Recorder's notes:
+- Fact (`[Code]`): auxForever currently tracks market price history (`core/history.lua`) and saved
+  post prices (`tabs/post/core.lua`), but has no buy/sell transaction ledger or accounting log.
+- What a ledger covers (design notes for later, mockup first):
+  - Purchases recorded on `COMMODITY_PURCHASE_SUCCEEDED` and item buyout/won auction mail.
+  - Sales recorded from `Auction successful` mail / `AUCTION_HOUSE_AUCTION_CREATED` (and cancelled /
+    expired deposits once Experiment E1/E4 settle Forever's invoice mail format).
+  - Per-item average buy/sell price (with optional tooltip summary) and a searchable/filterable
+    Ledger view showing total spent, earned, net profit, and recent trades.
+  - Note: depends on settling `FB-065` (stable `Region|Ruleset|Faction` SavedVariables key) and
+    Experiment E1 (Forever's `"Auction successful"` mail invoice format) so ledger data is never
+    orphaned across subrealms.
+- Draft reply for Tyler on CurseForge:
+  > You didn't miss it, a buy/sell ledger isn't in auxForever yet! That's a great suggestion for tracking flips and investments, and I've logged it on the roadmap for a future update.
+
+Unknowns: whether the player wants only a table of buys/sells or also average purchase cost in
+tooltips and profit-over-time totals; a mockup before building will settle the scope.
+
+Ask Tyler: whether to plan this for `0.9.2` (alongside Posting rules `FB-031`) or after `0.10`.
+
+### FB-070: Item tracking across characters in the tooltip (like TSM)
+
+- Received: 2026-11-23 (comment posted 11 hours before screenshot)
+- From: deep_structure (1 request; also praise: "mate youve made some insane changes.")
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-23-curseforge-comments.md)
+- Version: unknown (0.9.x)
+- Type: request (also praise)
+- Area: Other (Tooltips / Alt Inventory)
+- Severity: n/a
+- Status: built 0.9.1 build 1 (with `FB-023`; awaiting Tyler's in-game testing)
+- Proposed: `0.9.1` (already built in `0.9.1 build 1`)
+
+Said:
+> mate youve made some insane changes. would it even be possible at all to add an item tracking feature like tsm that tells you how many of an item youve got and on what char it is  in the tooltip? id have 0 use for tsm ever again if that was possible but understand if it is not.
+
+Tyler's notes (reply in screenshot, "Just now"):
+> @deep_structure How funny you would mention that ;)
+>
+> Literally working on it as we speak, be on the lookout for it.
+
+Recorder's notes:
+- Fact (`[Code]`, `gemini/0.9.1` `0.9.1 build 1`): already built alongside `FB-023` in
+  `auxForever/core/inventory.lua` and `auxForever/core/tooltip.lua`. When opted in via
+  **Settings > Tooltip Lines > Inventory counts** (or **Count alts** on the Shopping List /
+  `/aux inventory on`), tooltips show a per-character `Owned:` block listing each character on the
+  same realm and faction with `bags, bank, mail` counts (plus Account Bank).
+- Note: like price history, `core/inventory.lua` stores into `aux.faction_data.inventory`, so the
+  `FB-065` `Region|Ruleset|Faction` SavedVariables key fix will keep alt inventory working across
+  Forever's subrealms and separate across rulesets.
+
+Unknowns: none.
+
+Ask Tyler: credit `deep_structure` alongside `Kortan` on the Alt Inventory line in `docs/changelog.md`
+for `0.9.1`?
+
+### FB-071: Single-item listing button and keeping Post quantity from resetting to Max
+
+- Received: 2026-11-25 (comment posted 10 hours before Tyler's screenshot)
+- From: user_xfnva6wai40ziruy (1 request; also praise: "Thank you for breathing new life into an addon I've been using since 2017 on Elysium/Light's Hope." / "Keep up the great work!")
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-25-curseforge-comments.md)
+- Version: unknown
+- Type: request
+- Area: Post
+- Severity: n/a
+- Status: built 0.9.1 build 2 (Post tab preserves typed partial quantity clamped to remaining stock; testing in game)
+- Proposed: `0.9.1` (small Post tab UX fix: preserve typed quantity after a partial post instead of resetting to Max, plus optional `1` quick button or default post quantity) or `wont-fix` if treated as Classic stack posting like `FB-009`
+
+Said:
+> Thank you for breathing new life into an addon I've been using since 2017 on Elysium/Light's Hope. There is just one major feature missing. A button to list a single item; right now you have to manually change the stack size to 1 and press "list", and then the stack size automatically changes back to 20 again, leading to a lot of repetitive clicking to list things individually. I would be grateful if you could return the single item listing functionality - and also prevent the stack size resetting back to 20 after listing it. Keep up the great work!
+
+Steps / setup: on the Post tab with a stack of 20 items in the bags, manually changes Count/Quantity
+to `1`, posts it, and aux immediately resets Count/Quantity back to all remaining items instead of
+keeping `1`. Wants a quick way to list 1 item and wants the quantity not to jump back to Max after
+posting.
+
+Tyler's notes: none yet.
+
+Recorder's notes:
+- Fact (`[Code]`, `auxForever/tabs/post/core.lua:626-628` and `932-955`): when a partial post
+  finishes and the player still has copies of `selected_item` in their bags, `complete_post()` calls
+  `update_item(selected_item)`, which calls `quantity_update(true)`. That resets `stack_count_input`
+  back to `max_stack_count` (all remaining items) every time instead of keeping the player's chosen
+  quantity clamped to remaining stock.
+- Fact (`[Code]`, `auxForever/tabs/post/frame.lua:247-266` and `gui/core.lua:689-693`): the Post tab
+  quantity stepper has `[-] [ N ] [+] [Max]`. There is no `1` button. Right-clicking the number box
+  does reset it to `1` (`editbox.reset_text = '1'`), which is hidden and not labeled anywhere.
+- Related (`FB-009`, Maggew): Forever's auction house pools trade goods (commodities) by unit price
+  with no Classic stacks (`docs/forever-auction-house.md`). Buyers can already buy 1 unit from a
+  listing of 20. If the player is posting trade goods 1 at a time out of Classic 2017 habits, they
+  do not need to split stacks on Forever.
+- Inference: unlike `FB-009` ("post 20 stacks of 5"), resetting a partial quantity back to Max after
+  posting is still a real UX snag on Forever for legitimate partial posting (listing 1 item at a
+  time at staggered prices, keeping personal stock in bags, or posting duplicate gear one by one),
+  and carries accidental-post risk if a player clicks Post twice expecting `1` and posts all 19
+  remaining instead.
+- Two small, clean improvements (no redesign needed):
+  1. In `complete_post()` (`tabs/post/core.lua:626-628`), when `not all_posted`, keep the player's
+     typed quantity clamped to remaining bag count (`min(prev_count, max_stack_count)`) instead of
+     resetting to Max via `quantity_update(true)`.
+  2. Optional: add a small `1` button next to `Max` (or a `Default post quantity: All / 1` setting
+     like `FB-066` did for Buying, or document right-click to set `1`).
+- Draft reply for Tyler on CurseForge (adjust once Tyler decides whether to ship the quantity fix):
+  > Thanks for the kind words! One quick heads-up on WoW Forever's auction house: for trade goods (like cloth, ore, herbs, potions), Forever uses the modern pooled auction house with no fixed stacks, so if you post 20 at once, buyers can already buy 1 at a time from your listing. That said, resetting the quantity box back to Max right after a partial post is still annoying if you want to post one at a time or ladder prices (and right now only right-clicking the quantity box sets it to 1, which isn't obvious). I've logged keeping your typed quantity after posting and making single-item posting easier.
+
+Unknowns: whether the player is listing trade goods thinking Forever still uses Classic stacks, or
+intentionally posting 1 item at a time at staggered prices / for non-commodities. Keeping typed
+quantity after a partial post plus clarifying Forever's pooled AH handles both cases.
+
+Ask Tyler:
+1. Keep typed quantity after a partial post (`complete_post` clamping instead of resetting to Max)?
+2. Also add a quick `1` button on the Post tab (or a Default post quantity `All` / `1` setting like
+   `FB-066`), or leave it at keeping the typed quantity?
+
+### FB-072: Waylaid Crate: Apprentice Curiosities missing Cheapest fill price in tooltip
+
+- Received: 2026-11-25 (comment posted 1 day before Tyler's screenshot)
+- From: sarrathsilentstrider (1 report)
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-25-curseforge-comments.md)
+- Version: unknown (`0.9` or `0.9.0.1`)
+- Type: bug
+- Area: Other (crate tooltip)
+- Severity: S3 (missing tooltip lines for one crate; no money lost and other crates still work)
+- Status: fixed 0.9.1 build 2 (named color tag stripping, never locking Waylaid Crates to false, rendered line fallback; testing in game)
+- Proposed: `0.9.1 build 2` (or `0.9.0.2` if a hotfix ships for `FB-065`)
+
+Said:
+> Waylaid Crate: Apprentice Curiosities does not seem to be displaying the "Cheapest Fill" info at the bottom of the tool tip.  Highlighting it in my bag I noticed this and then check the AH and it does not show on the tooltip from the AH either, but every other Crate on the AH seems to be fine, including the higher tier Curiosities.
+
+Steps / setup: hovered `Waylaid Crate: Apprentice Curiosities` in bags; the `"Cheapest fill price"`
+block did not appear at the bottom of the tooltip. Checked the auction house and hovered the same
+crate there; still missing, while every other Waylaid Crate on the AH (including higher-tier
+Curiosities) displayed normally.
+
+Tyler's notes: none yet.
+
+Recorder's notes:
+- Fact (`[Outside]`, `foreverchanges.pro/item/248685` on Forever `1.60.1.70959`,
+  `metabot.gg` on `1.60.1.71037`, and `wowforever.gameslantern.com`): `Waylaid Crate: Apprentice
+  Curiosities` (item ID `248685`) has the raw Use text:
+  `Use: Fill the crate with any bundle from the following list:|cnIQ1:` followed by `- 20 Strange Dust`,
+  `- 4 Greater Magic Essence`, `- 6 Small Glimmering Shard`, `- 2 Large Glimmering Shard`.
+- Fact (`[Code]`, `auxForever/tabs/search/crate.lua:22-24`): `plain(text)` only strips hex color
+  codes (`|c%x%x%x%x%x%x%x%x`) and `|r`, **not** WoW's named color escape sequences (`|cn[^:]+:`,
+  such as `|cnIQ1:`). Any bundle line starting with `|cnIQ1:` fails the row pattern
+  `^%s*%-%s*(%d+)%s+(.-)%s*$`, dropping that bundle (or all bundles if every row carries a named
+  color prefix or sits on the same line after `|cnIQ1:`).
+- Fact (`[Code]`, `auxForever/tabs/search/crate.lua:53-104`, `pending_seen` added in `0.9`):
+  `crate_bundles(item_id, texts)` caches `bundles_of[item_id] = false` permanently for the whole
+  session as soon as `info.item(item_id)` is truthy and `use_text_pending` returns `false`.
+  In `0.9`, `use_text_pending` allows only one retry (`pending_seen[item_id]`) when a tooltip has no
+  `Use:` line yet, and returns `false` immediately if `C_Item.GetItemSpell(item_id)` returns `nil`.
+  While hovering an item in a bag, `GameTooltip` refreshes every ~0.2s, burning the 1 retry before
+  spell text loads (or caching `false` if a bag crate is partially filled or its Use spell wasn't
+  loaded yet). Because `bundles_of` is keyed by `item_id` globally, caching `bundles_of[248685] =
+  false` in the bag also suppresses `"Cheapest fill price"` for that crate on the AH until `/reload`,
+  while every other crate hovered on the AH works normally.
+- Fact (`[Code]`, `auxForever/tabs/search/crate.lua:115-125`): `tooltip_texts(tooltip, data)` uses
+  `elseif` between `data.lines` and `tooltip:NumLines()`, so if `data.lines` is a table that omits
+  the spell description, aux never falls back to reading the rendered `GameTooltipTextLeftN` lines.
+- Defensive fix (handles all three causes without needing follow-up from the player):
+  1. Update `plain(text)` in `crate.lua` to also strip named color escapes (`|cn[^:]+:`).
+  2. Never permanently cache `bundles_of[item_id] = false` when the item's name starts with
+     `Waylaid Crate` (zero cost on normal items; guarantees a crate whose spell text loaded late or
+     was hovered in a bag never gets locked out for the session).
+  3. If `data.lines` yields no bundles, fall back to reading the rendered tooltip lines
+     (`GameTooltipTextLeftN`) before giving up.
+- Draft reply for Tyler on CurseForge:
+  > Good catch, thanks for reporting this! Looking at our crate tooltip code, aux caches "not a crate" for the rest of the session if a crate gets hovered before its bundle text finishes loading (which would hide it on the AH too until a `/reload`), and our parser was only stripping hex color codes rather than named color tags. We'll tighten both in the next update, and a `/reload` may bring it back in the meantime.
+
+Unknowns: whether `sarrathsilentstrider`'s bag crate was partially filled, hit the 1-retry cache
+race on login/bag hover, or had a live client wording tweak on build `71037`+. The defensive fix
+covers the cache race, named color tags, and `data.lines` fallback; checking one `Apprentice
+Curiosities` crate on the AH in game will also confirm the live tooltip text (`[Seen]`).
+
+Ask Tyler: fold this `crate.lua` fix into `0.9.1 build 2` (or `0.9.0.2` alongside `FB-065`)?
+
+### FB-073: Blizzard UI button shows a distorted window (1% scale conflict with skins and TSM)
+
+- Received: 2026-11-29 (posted 8 hours and 17 hours before Tyler's screenshot)
+- From: user_dukecs8kvla8mj40, marstech1 (2 reports; both also praised the addon)
+- Where: CurseForge comments on the auxForever project page
+- Source: [source](feedback/sources/2026-11-29-curseforge-comments.md)
+- Version: unknown (`0.9` or `0.9.0.1`)
+- Type: bug
+- Area: Window
+- Severity: S2 (auxForever works and no money is lost, but clicking Blizzard UI opens a warped/overlapping Blizzard Auction House window and breaks companion addons/skins like TSM and EllesmereUI)
+- Status: fixed 0.9.1 build 2 (full-scale off-screen parking with panel/SetPoint hooks and zero OnUpdate; testing in game)
+- Proposed: `0.9.1 build 2` (or `0.9.0.2` hotfix alongside `FB-065` and `FB-072`)
+
+Said (user_dukecs8kvla8mj40):
+> Super cool addon. Unfortunately, the Blizzard UI feature doesn't work. The window is distorted, and elements of the bars are warped or overlapping.
+
+Said (marstech1):
+> Love the addon, it's my favorite for buying and one-off sells. I use it alongside TSM and EllesmereUI and ran into one conflict: clicking Blizzard UI brought up a garbled window, and TSM's tab was way too wide.
+>
+> The cause is aux hiding the Blizzard window by shrinking it to 1% scale. Skins and TSM's tab measure the window while it's shrunk, and the sizes stay wrong when it's restored.
+>
+> I fixed it locally in aux-addon.lua by leaving the window at full scale and parking it off screen instead (alpha 0, anchored to UIParent at x = -20000, re-parked in an OnUpdate since the game re-anchors it, anchors restored on show). Everything comes up clean now.
+
+Steps / setup: open the auction house with auxForever active (for `marstech1`, alongside TSM and EllesmereUI; `user_dukecs8kvla8mj40` did not list other addons), then click the **Blizzard UI** button in auxForever's top bar. Expected: Blizzard's Auction House window appears cleanly with normal layout and tabs. Got: the window is distorted/garbled, bar elements are warped or overlapping, and TSM's tab is far too wide.
+
+Tyler's notes: passed on 2026-11-29 for the next dev session.
+
+Recorder's notes:
+- Fact (`[Code]`, `auxForever/aux-addon.lua:352, 434-455`): `set_blizzard_frame_shown(false)` hides `AuctionHouseFrame` by setting `SetScale(0.01)` (`HIDDEN_SCALE`), `SetAlpha(0)`, and `EnableMouse(false)`. `set_blizzard_frame_shown(true)` restores `SetScale(1)`, calls `fix_blizzard_frame_position()` and `resize_blizzard_tabs()`, sets `SetClampedToScreen(true)`, `SetAlpha(1)`, `EnableMouse(true)`, and raises the frame.
+- Fact (`[Code]`, `auxForever/aux-addon.lua:354-381`): shrinking `AuctionHouseFrame` to 1% scale already required `fix_blizzard_frame_position()` (because `UIParentPanelManager` divides offsets by scale) and `resize_blizzard_tabs()` (because Blizzard's own tabs measured wrong while shrunk). That workaround only re-runs `OnShow` on Blizzard's own tabs, not on third-party UI skins (EllesmereUI, ElvUI, etc.) or companion addon tabs (TSM), which still measure the frame at 1% scale and stay warped when restored.
+- Proposed fix (following `marstech1`'s idea, adapted to `AGENTS.md`'s Performance rule so there is zero per-frame `OnUpdate` cost):
+  1. Leave `AuctionHouseFrame` at its normal scale (do not call `SetScale(0.01)`).
+  2. When hiding (`set_blizzard_frame_shown(false)`), save its current anchor points (if not already parked), set `SetAlpha(0)`, `EnableMouse(false)`, `SetClampedToScreen(false)`, and park it off-screen (`ClearAllPoints()`, `SetPoint('TOPLEFT', UIParent, 'TOPLEFT', -20000, 0)`).
+  3. Instead of an every-frame `OnUpdate`, re-park only on events/hooks when the game moves it: inside the existing `UpdateUIPanelPositions` hook (`hook_panel_layout`, line 431) and/or a guarded `hooksecurefunc(AuctionHouseFrame, 'SetPoint', ...)` while `not blizzard_visible`.
+  4. When showing (`set_blizzard_frame_shown(true)`), restore saved anchors (or call `UpdateUIPanelPositions(AuctionHouseFrame)` / default position if none), `SetClampedToScreen(true)`, `SetAlpha(1)`, `EnableMouse(true)`, `Raise()`.
+  5. Keep `settle_side_panel()` (`FB-034`, lines 401-425) working cleanly: since `AuctionHouseFrame` stays at scale `1`, verify in game that opening Professions or Character Sheet beside aux still stays in the left slot instead of shifting right.
+- Draft reply for Tyler on CurseForge (once decided whether to ship in `0.9.0.2` or `0.9.1`):
+  > Thanks both for reporting this, and huge thanks to @marstech1 for tracking down the 1% scale conflict! We're switching Blizzard UI hiding to keep Blizzard's window at full scale and park it off-screen (using panel hooks instead of a per-frame loop) in the next update so Blizzard UI, UI skins, and TSM tabs all open cleanly.
+
+Unknowns: whether `user_dukecs8kvla8mj40` also uses a UI skin or hits this on the stock Blizzard UI (for example, scroll bars or commodity panels measuring at 1% scale). Leaving `AuctionHouseFrame` at full scale fixes both stock Blizzard UI widgets and third-party skins/TSM.
+
+Ask Tyler: include this fix in `0.9.1 build 2` (or `0.9.0.2` alongside `FB-065` and `FB-072`)?
+
+### FB-074: 30+ day price history graph showing price movements
+
+- Received: 2026-11-29 (posted 16 hours before Tyler's screenshot)
+- From: user_ocz0x8hzb0rkl7me (1 request; also praise: "Bro this is superb work - the best Auctioning Addon!", "I just wanna use aux so bad I love it.")
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-29-curseforge-comments.md)
+- Version: unknown
+- Type: request
+- Area: Other (Price history / UI)
+- Severity: n/a
+- Status: planned 0.9.2 (Option A History pop-out mockup approved by Tyler 2026-11-29: `docs/mockups/history-popout-2026-11-29.html`)
+- Proposed: `0.9.2` (approved by Tyler 2026-11-29, paired with `FB-069` in the History pop-out)
+
+Said:
+> Hi there, Bro this is superb work - the best Auctioning Addon! Only thing that´s missing is a graphic graph that shows the price movements over let´s say 30 days or more. Then it would be 100/100.
+>
+> There are plugins for other Auctioning addons that offer this but I just wanna use aux so bad I love it.
+>
+> Please consider adding such a feature!
+
+Steps / setup: wants an in-addon price history graph showing how an item's price has moved over 30+ days, similar to price-chart plugins for other AH addons.
+
+Tyler's notes (2026-11-29): approved Option A (`docs/mockups/history-popout-2026-11-29.html`) for
+`0.9.2` as the second tab (**Price History**) inside the floating **History** pop-out window. Raise
+default history to 30 days once we check Full Scan SavedVariables memory impact, include a **Follow
+selection** toggle so players can lock an item while comparing, and overlay Usual, Your Avg Buy, and
+Supply bars.
+
+Recorder's notes:
+- Fact (`[Code]`, `auxForever/core/history.lua:16-30, 51`): `core/history.lua` currently keeps at most `MAX_POINTS = 14` past daily points (`day@value@units`) per item (plus today's `low`, `market`, `units`), with `HALF_LIFE = 7` for the weighted usual price and `FORGET_DAYS = 90` before unseen items are trimmed. auxForever has no chart/graph widget yet.
+- Related (`FB-030`, `user_yt0k9lezehn1ukm993387`): also requested storing more than 14 days of price history.
+- Performance and storage note (`AGENTS.md`, "Performance"): raising `MAX_POINTS` from 14 to 30+ roughly doubles the length of each saved price string in `SavedVariables` across every scanned item (including per-suffix gear keys since 0.8), which affects login load time and memory. Worth measuring against a real Full Scan `SavedVariables` file before deciding whether 30 days should be default, opt-in, or backed by a separate optional companion/desktop history source (`docs/tsm-research-4.15.md`).
+- Visual note: any graph UI (e.g. a small expandable chart pane or tooltip/detail sparkline drawn with `Frame:CreateLine()`, verifying API support on Forever first) needs a mockup approved by Tyler before building.
+
+Unknowns: whether Forever's client supports `Frame:CreateLine()` (verify before building; plain vertical texture bars are the guaranteed fallback) and the exact SavedVariables size impact of 30 days on a full Forever AH scan.
+
+Ask Tyler: decided (0.9.2, Option A mockup approved 2026-11-29).
+
+### FB-075: Keybind to buy all units of the selected commodity tier
+
+- Received: 2026-11-29 (posted 1 day before Tyler's screenshot)
+- From: larilille (1 request)
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-29-curseforge-comments.md)
+- Version: unknown (`0.9` or `0.9.0.1`)
+- Type: request
+- Area: Buy bar
+- Severity: n/a
+- Status: new
+- Proposed: `0.9.1 build 2` or `0.9.2` (small addition to `Bindings.xml` and `gui/buy_bar.lua`)
+
+Said:
+> Could we get a keybind for buying all of the commodity selected - e.g. if there's 325 linen cloth at 26c then buy all 325 of them without having to type 325 in the box.
+
+Steps / setup: when a commodity row is selected (for example 325 Linen Cloth listed at 26c), wants a single keybind that buys all 325 units at that price without manually typing `325` into the Quantity box.
+
+Tyler's notes: passed on 2026-11-29 for the next dev session.
+
+Recorder's notes:
+- Fact (`[Code]`, `auxForever/Bindings.xml` and `auxForever/gui/buy_bar.lua:683-744`): `0.9` (`FB-063`) added four keybinds (`Buy`, `Confirm purchase`, `Cancel / decline purchase`, `Buy or confirm`). All of them act on the quantity currently in the Quantity box, whose quick buttons (`quantities` in `gui/buy_bar.lua:141-155`) top out at `max_stack` (e.g. `20` for Linen Cloth). Buying a whole cheap price tier of 325 units currently requires typing `325` by hand.
+- Fact (`[Code]`, `auxForever/tabs/search/results.lua:1285-1297` and `auxForever/gui/buy_bar.lua:510-555`): `buy_bar.show_commodity` receives `tiers()` (all buyable price tiers sorted cheapest first, where `tier_list[1]` is the cheapest tier, e.g. 325 units at 26c), and does not currently record which specific row's price tier the user clicked (since Forever always sells cheapest units first).
+- Design choices to settle with Tyler:
+  1. Target quantity: buy all units in the cheapest price tier (`tier_list[1].count`), or if the player selected a higher price tier row, buy all units up through that selected tier's unit price (capped by what the player can afford, or showing "Not enough gold" if unaffordable). Notice `larilille`'s example (`325 linen cloth at 26c`) matches buying all units at the cheapest/selected tier.
+  2. Safety (`FB-050`, `FB-051`, `AGENTS.md`): in Forever, `StartCommoditiesPurchase(itemID, qty)` returns a server quote first, and `buy_bar` cancels automatically if `quote_total` exceeds the shown estimate (and pauses for Confirm when **Confirm before buying** is on, plus respects `HOLD_SECONDS`). A "Buy all at cheapest price" (or "Buy all in tier") keybind can set the quantity to that tier's count, refresh `shown`, and trigger the exact same guarded quote/confirm path (and do nothing when no commodity is selected or when typing in an edit box).
+  3. Optional UI companion: whether to also offer a small clickable way on the Buy bar (or keep it strictly a keybind in `Options > Keybindings > auxForever`).
+
+Unknowns: whether the player wants "all units in the selected/cheapest price tier" (325 at 26c) or "every unit of the commodity across all prices"; their example ("if there's 325 linen cloth at 26c then buy all 325 of them") clearly points to the single price tier (or up through the selected tier's price), which is also much safer than accidentally sweeping overpriced tiers.
+
+Ask Tyler:
+1. Build a `Buy all at cheapest price` (or `Buy all in selected tier`) keybind into `0.9.1 build 2` or `0.9.2`?
+2. If a player clicks a higher-priced commodity row (say row 2), should the keybind buy only tier 1 or all units up through the clicked row's price?
+
+### FB-076: Recipe item tooltips show the crafted item's value instead of the recipe itself
+
+- Received: 2026-11-29 (posted 3 hours before Tyler's screenshot)
+- From: reebs071 (1 report; also praise: "thanks for making this forever")
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-29-curseforge-comments-2.md)
+- Version: unknown (`0.9` or `0.9.0.1`)
+- Type: bug
+- Area: Other (Tooltips)
+- Severity: S2 (misleading AH price, Vendor price, and Owned counts on every recipe item tooltip; can trick players into underpricing or overpaying for recipes)
+- Status: fixed 0.9.1 build 2 (`tooltip_link` prefers `data.guid` and validates against `data.id`; testing in game)
+- Proposed: `0.9.1 build 2`
+
+Said:
+> not sure if this has been addressed or if im the only 1 with this problem but the tooltip for recipes shows the value of the item crafted by the recipe not the recipe itself. aside from that thanks for making this forever
+
+Steps / setup: hover any profession recipe item (Plans, Pattern, Recipe, Schematic, Formula). Expected: auxForever's `Value:` (and `Vendor:` / `Owned:`) lines reflect the **recipe item** itself. Got: auxForever shows the value of the **crafted item** the recipe teaches.
+
+Tyler's notes: passed on 2026-11-29 for research and triage.
+
+Recorder's notes:
+- Fact (`[Code]`, `auxForever/core/tooltip.lua:79-109`): `tooltip_link(tooltip, data)` checks `data.hyperlink` **first**, then `data.guid`, then `tooltip:GetItem()`, and **never checks `data.id`**.
+- Fact (`[Code]`, `Gethe/wow-ui-source` `TooltipUtil.lua`, branch `forever`): Blizzard's own `TooltipUtil.GetDisplayedItem(tooltip)` checks `tooltipData.guid` before `tooltipData.hyperlink`, and returns `tooltipData.id` as the third return.
+- Fact (`[Outside]`, ForeverPlusPlus `CraftedCompare.lua` live Forever probe 2026-11-05, and Forever Profiteer 0.5 changelog 2026-11-28): on WoW Forever, a recipe item's `TooltipData` sets `data.id` to the **recipe's** item ID (for example `3609` for `Plans: Copper Chain Vest`), while `data.hyperlink` holds the **crafted item's** hyperlink (`[Copper Chain Vest]`) because the recipe tooltip nests the crafted item block inside it.
+- Why this hits every recipe tooltip:
+  1. In bags, `data.guid` is the recipe, `data.id` is the recipe, and `data.hyperlink` is the crafted item. Checking `data.hyperlink` first picks the crafted item every time.
+  2. On the AH, at vendors, in loot, or in chat links, there is no `data.guid`; `data.id` is the recipe and `data.hyperlink` is the crafted item, so checking `data.hyperlink` (or `tooltip:GetItem()`) picks the crafted item there too.
+- Clean defensive fix in `auxForever/core/tooltip.lua`:
+  1. Prefer `data.guid` (`C_Item.GetItemLinkByGUID`) before `data.hyperlink` (matching Blizzard's `TooltipUtil.GetDisplayedItem`).
+  2. When `data.id` is a valid non-secret number, verify the item ID parsed from `link` matches `data.id`. If `data.hyperlink` (or `tooltip:GetItem()`) points to a different item ID (the crafted product), reject it and resolve the real recipe link from `tooltip.processingInfo.getterArgs[1]` (when `getterName == 'GetHyperlink'` and matches `data.id`), else `info.item(data.id)` / `'item:' .. data.id`.
+  3. Confirm in game on a live recipe item in bags and on the AH so the Forever `data.id` vs `data.hyperlink` fact can be recorded as `[Seen]`.
+
+Unknowns: whether any other nested-block items (besides recipes) also put a child item in `data.hyperlink`; checking `parsed_id == data.id` automatically protects against all of them.
+
+Ask Tyler: test on a live recipe item in `0.9.1 build 2`.
+
+### FB-077: Total column in the Auctions tab (qty x price per item)
+
+- Received: 2026-11-29 (posted 6 hours before Tyler's screenshot)
+- From: ThePurplePhoenixx (1 request; also praise: "Love this addon.")
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-29-curseforge-comments-2.md)
+- Version: unknown (`0.9` or `0.9.0.1`)
+- Type: request
+- Area: Auctions
+- Severity: n/a
+- Status: built 0.9.1 build 2 (sortable Total column added right next to Your price; testing in game)
+- Proposed: `0.9.1 build 2` (small, low-risk table column addition; `record.buyout_price` already computes `qty * unit_price`)
+
+Said:
+> Love this addon. Is it possible to add in a total column in the "Auctions" tab? I don't want to keep doing rough math on qty sold x price per.
+
+Steps / setup: viewing the Auctions tab with multi-unit commodity listings (active or sold); the table shows `Qty` and `Your price (per item)` but no `Total` column, forcing mental math.
+
+Tyler's notes: passed on 2026-11-29 for research and triage.
+
+Recorder's notes:
+- Fact (`[Code]`, `auxForever/util/info.lua:394-417`): `info.owned_record` already computes `buyout = owned.buyoutAmount * quantity` and stores it in `record.buyout_price` (and `bid * quantity` in `record.bid_price` for bid-only auctions).
+- Fact (`[Code]`, `auxForever/tabs/auctions/frame.lua:47-122` and `gui/auction_listing.lua:147-177`): current Auctions column widths sum to `0.91` (`Req 0.03`, `iLvl 0.03`, `Item 0.28`, `Qty 0.06`, `Time Left 0.05`, `Your price (per item) 0.13`, `Lowest other (per item) 0.13`, `Status 0.20`). There is already `0.09` unused width, so adding a sortable `Total` column (width `0.12`, trimming `Item` to `0.25` or `Status` to `0.18`) fits cleanly even at `MIN_WIDTH = 1000` without cramping any column.
+- Note on gross vs net: `ThePurplePhoenixx` specifically mentions `qty sold x price per` (gross total, matching Blizzard's own Auctions display). Worth checking with Tyler whether `Total` should show gross (`record.buyout_price`), and whether the top summary line should also optionally show total gold pending from sold auctions (or total value listed).
+
+Unknowns: whether `C_AuctionHouse.GetOwnedAuctionInfo` for a sold commodity (`status == Enum.AuctionStatus.Sold`) always reports `buyoutAmount` per unit and `quantity` as units sold (Blizzard's Forever `owned_record` treats `buyoutAmount` as per unit `[Code]`; confirm in game on one sold stack).
+
+Ask Tyler:
+1. Add a `Total` column (`Your total` or `Total`, gross `qty x price per item`, sortable) to the Auctions tab in `0.9.1 build 2`?
+2. Also show a small total of active / sold gold in the Auctions tab header summary, or just the per-row Total column?
+
+### FB-078: BagPad addon integration for AH prices in backpack detail panel
+
+- Received: 2026-11-29 (posted 15 hours before Tyler's screenshot)
+- From: user_jl76jdehc3cd9mqn (1 request; also praise: "I removed Auctionator for this and I like it much more this one you made")
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-29-curseforge-comments-2.md)
+- Version: unknown (`0.9` or `0.9.0.1`)
+- Type: request
+- Area: Other (API / third-party addon compatibility)
+- Severity: n/a
+- Status: new (researched; two paths ready for Tyler's call)
+- Proposed: outreach to BagPad author (`AuxForeverAPI`) and/or optional `Auctionator.API.v1` compatibility bridge (Tyler to decide trade-offs)
+
+Said:
+> I wish it worked with BagPad addon. I removed Auctionator for this and I like it much more this one you made, but the downside is there is no AH prices on items in my backpack, so idk what they are worth compared to selling to vendor vs ah. AuxForever does scan AH and prices so hopefully it can be added to items in inventory
+
+Steps / setup: plays on WoW Forever in Gamepad mode with **BagPad Forever** (`BagPad`, CurseForge project `1755460`, 30.5K+ downloads, by `TheFerdinandGamer`). Uninstalled Auctionator to use auxForever; BagPad's side Detail Panel no longer shows an Auction price line for backpack items.
+
+Tyler's notes: passed on 2026-11-29 for research and triage.
+
+Recorder's notes:
+- Fact (`[Outside]`, BagPad `1.3.4` release notes on CurseForge, Nov 7 2026): BagPad's controller Detail Panel does **not** read `GameTooltip` lines; instead, it explicitly queries Auctionator through its public API (`Auctionator.API.v1.GetAuctionPriceByItemLink` / `GetAuctionPriceByItemID`). Quote from BagPad's changelog: *"Auctionator adds its price to the game's tooltip window, which the detail panel doesn't read, so BagPad asks Auctionator for the price through its public API."*
+- Fact (`[Outside]`, Forever ecosystem survey 2026-11-29): `BagPad Forever` (30.5K downloads), `PrettyTooltip`, `SkillUp Forever`, `Dwarf Explorer's Bible`, `CraftProfit`, `Recipe Registry`, and several other Forever addons all query `Auctionator.API.v1` for AH prices, while almost none check `AuxForeverAPI` yet.
+- Fact (`[Code]`, `auxForever/core/api.lua` and `docs/api.md`): auxForever already exposes `AuxForeverAPI.IsReady()`, `AuxForeverAPI.GetLatestPrice(item)`, and `AuxForeverAPI.GetUsualPrice(item)` (built in 0.7 for `FB-012`), specifically so other addons can read auxForever's prices cleanly.
+- Two complementary options (with honest trade-offs for Tyler):
+  1. **Reach out to BagPad's author (`TheFerdinandGamer`)** (and other popular Forever addon authors) with our 5-line `docs/api.md` snippet so BagPad checks `AuxForeverAPI.GetLatestPrice(itemLink)` natively alongside Auctionator. Zero risk of namespace collisions; cleanest long-term fix.
+  2. **Optional `Auctionator.API.v1` compatibility shim in auxForever (only when Auctionator is not loaded):** expose a minimal `_G.Auctionator.API.v1` (`GetAuctionPriceByItemID`, `GetAuctionPriceByItemLink`, `GetVendorPriceByItemID`/`Link`, `GetDisenchantPriceByItemID`/`Link`) backed by `AuxForeverAPI`, **only** if real Auctionator is not installed/enabled.
+     - *Upside:* works immediately for BagPad (30.5K users) and many other Forever addons without waiting on every author.
+     - *Pushback / real risk:* some third-party addons check `if Auctionator then ...` and assume full Auctionator internals exist (`Auctionator.Config.Get`, `Auctionator.API.v1.CreateShoppingList`, `MultiSearch`), which can cause Lua errors in those addons if `_G.Auctionator` is only a partial stub (observed in `SkillUp Forever` issue `#284` `[Outside]`). Making any shim **opt-in** in Settings (off by default, clearly labeled) or testing carefully against top Forever addons mitigates that risk, whereas native `AuxForeverAPI` support in BagPad has zero risk.
+
+Unknowns: the exact method names BagPad calls on `Auctionator.API.v1` (almost certainly `GetAuctionPriceByItemLink` and/or `GetAuctionPriceByItemID`, possibly `RegisterForDBUpdate`); BagPad's CurseForge page is All Rights Reserved so its Lua wasn't inspected directly.
+
+Ask Tyler:
+1. Do you want to message `TheFerdinandGamer` on BagPad's CurseForge page with our `AuxForeverAPI` snippet?
+2. Should auxForever also offer an opt-in "Auctionator API compatibility" bridge (only when Auctionator isn't installed) so BagPad and other Forever addons work right away, or stick to native `AuxForeverAPI` outreach?
+
+### FB-079: Recipe profit list window across all known recipes (like AuctionMaster)
+
+- Received: 2026-11-29 (posted 17 hours before Tyler's screenshot)
+- From: user_8x4058mi6z7xu8yp (1 request; also praise: "I like the interface of this addon more than auctionmaster")
+- Where: CurseForge comment on the auxForever project page
+- Source: [source](feedback/sources/2026-11-29-curseforge-comments-2.md)
+- Version: unknown (`0.9` or `0.9.0.1`)
+- Type: request
+- Area: Recipe search (Crafting)
+- Severity: n/a
+- Status: new (researched against AuctionMaster and existing 0.9.1 Shopping List; awaiting Tyler's scope call)
+- Proposed: later (`0.9.2` or `0.10`, mockup first; or keep auxForever focused and let companion addons use `AuxForeverAPI`)
+
+Said:
+> is there any way to put in a window for viewing a list of profits across all your recipes? I like the interface of this addon more than auctionmaster, but I miss the recipe window from AM
+
+Steps / setup: wants one sortable list showing crafting cost, sale price, and expected profit across all recipes their characters know (similar to AuctionMaster's Recipe Overview & Profit Analyzer), rather than clicking recipes one by one in Blizzard's Professions window.
+
+Tyler's notes: passed on 2026-11-29 for research and triage.
+
+Recorder's notes:
+- Fact (`[Outside]`, AuctionMaster CurseForge page, project `5762` by Udorn): AuctionMaster's **Recipe Overview & Profit Analyzer** lists all recipes known across your characters, filterable by profession and crafter, sorted by expected profit using scanned market prices, with toggles to hide losses / missing prices, one-click live AH price refresh for a recipe and its reagents, and one-click send to Shopping List.
+- Fact (`[Code]`, `auxForever/tabs/search/recipe.lua` and `auxForever/tabs/search/shopping.lua`): auxForever already has single-recipe cost & profit math (`recipe_parts`, `recipe_costs` using `history.latest` + vendor prices + 5% cut) in the Professions window (`0.5` / `0.8.1`), plus the new **Shopping List** sub-tab + opt-in **Alt Inventory** built in `0.9.1 build 1`.
+- Earlier project note (`docs/mockups/auctions-recipes-0.4-2026-10-05/Recipes.dc.html`): in 0.4, a Recipes sub-tab was deferred as "not recommended" because it merely duplicated Blizzard's profession window for searching one recipe. A **profit-ranked overview** solves a different problem Blizzard's profession window cannot do: finding your most profitable crafts across all known recipes at a glance.
+- How it could fit cleanly if Tyler wants it (mockup first):
+  - **Option 1 (Lightweight, zero new main tabs):** Add a **Craft Profits** view inside the `0.9.1` **Shopping List** sub-tab (or a **Profits** pop-out button right beside "Search in aux" on the Professions window). When you open a profession, aux reads `C_TradeSkillUI.GetAllRecipeIDs()` (and caches known recipe IDs + schematics per character if Alt Inventory is on), computes `Cost`, `Sells (net)`, and `Profit` from `history.latest` + vendor prices, sorts highest profit first, hides losses/unknowns with a toggle, and clicking a recipe loads it straight into the **Shopping List** to buy its materials!
+  - **Option 2 (Keep auxForever lean):** Skip building a full crafting-profit browser inside auxForever and let dedicated profession addons (like `CraftProfit`, `Dwarf Explorer's Bible`, `Recipe Registry`) read auxForever's prices via `AuxForeverAPI` (or an API bridge from `FB-078`).
+- Performance note: `C_TradeSkillUI.GetRecipeSchematic` is fast for the ~50 to 300 recipes a character knows, and computing profits only when the window is opened (and chunked with `coro_slice` if >100 recipes) keeps zero idle frame-rate cost.
+
+Unknowns: whether the player mainly wants profit ranking for the currently open profession or across all alts' professions when at the AH; caching learned recipes when a profession window opens covers both cleanly without bloating SavedVariables.
+
+Ask Tyler:
+1. Does a **Craft Profits** recipe list fit auxForever's vision (for `0.9.2` or `0.10`, mockup first), or would you rather keep auxForever focused on AH tasks and let profession addons read our prices?
+2. If you want it, would you prefer it as a button/view tied to the **Shopping List** & Professions window, or as a third tab inside the **History** pop-out?
 
 ## Before this log
 

@@ -2077,4 +2077,70 @@ return function(env)
 
     post_teardown(server, post)
   end)
+
+  -- 0.9.1 build 2 (FB-071, user_xfnva6wai40ziruy): posting part of a stack keeps the player's
+  -- typed quantity (clamped to remaining stock) instead of resetting back to Max every post.
+  try('timing: 0.9.1 FB-071 partial post keeps typed quantity clamped to remaining stock', function()
+    local server = new_server(env)
+    local post = module 'aux.tabs.post'
+    server.items[2835] = {name = 'Rough Stone', commodity = true, quality = 1, vendor = 2}
+    server.items[2589] = {name = 'Linen Cloth', commodity = true, quality = 1, vendor = 13}
+    server.listings[2835] = {{price = 25, quantity = 40}}
+    server.listings[2589] = {{price = 60, quantity = 40}}
+    server.bag = {
+      {id = 2589, count = 20},
+      {id = 2835, count = 10},
+    }
+    server:install()
+    for _, box in ipairs{post.stack_size_input, post.stack_count_input} do
+      local n = 1
+      rawset(box, 'SetNumber', function(self, v) n = math.max(0, math.min(v, self.max_value or v)) end)
+      rawset(box, 'GetNumber', function() return n end)
+    end
+    rawset(post.duration_dropdown, 'GetIndex', function() return 1 end)
+    post.set_undercut_mode(false)
+    aux.set_tab(4)
+    local function ready_for(key)
+      return function() return aux.status_bar.done and post.selected_item and post.selected_item.key == key end
+    end
+
+    -- 1. Select Linen Cloth (20 in bags) -> starts at Max (20), type 1, post 1 -> stays 1!
+    post.select_item('2589:0')
+    check('FB-071 timing: Linen Cloth listings arrive', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: fresh pick starts at Max (20)', post.post_quantity() == 20)
+    post.stack_count_input:SetNumber(1)
+    check('FB-071 timing: post 1 of 20 clicked', click_post(post))
+    check('FB-071 timing: first partial post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: listings reload after partial post', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: quantity stays 1 after posting 1 of 20 (not reset to 19)',
+      server:bag_count(2589) == 19 and post.post_quantity() == 1 and post.stack_count_input.max_value == 19)
+
+    -- 2. Click Post again without retyping -> posts 1 more (18 left), still 1!
+    check('FB-071 timing: second click posts 1 again', click_post(post))
+    check('FB-071 timing: second partial post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: listings reload after second partial post', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: server received two posts of 1 and quantity is still 1',
+      #server.posts == 2 and server.posts[1].quantity == 1 and server.posts[2].quantity == 1
+      and server:bag_count(2589) == 18 and post.post_quantity() == 1)
+
+    -- 3. Type 12 and post 12 of 18 -> remaining is 6, quantity clamps down to 6!
+    post.stack_count_input:SetNumber(12)
+    check('FB-071 timing: post 12 of 18 clicked', click_post(post))
+    check('FB-071 timing: 12-unit partial post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: listings reload after 12-unit post', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: quantity clamps to remaining 6 (not 12)',
+      server:bag_count(2589) == 6 and post.post_quantity() == 6 and post.stack_count_input.max_value == 6)
+
+    -- 4. Post the final 6 -> advances to Rough Stone (10 in bags) starting at Max (10)
+    check('FB-071 timing: post final 6 clicked', click_post(post))
+    check('FB-071 timing: final post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: advances to Rough Stone at Max (10)',
+      server:wait(ready_for('2835:0'), 80) and post.post_quantity() == 10)
+
+    post_teardown(server, post)
+  end)
 end

@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>auxForever - History Pop-Out Window (0.9.2 Approved Direction)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 40px;
+      background: #0d0e11;
+      color: #e6e6e6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .meta-card {
+      background: #15171c;
+      border: 1px solid #2b2f38;
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .meta-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .meta-title { font-size: 15px; font-weight: 600; color: #f3f3f3; margin: 0; }
+    .meta-sub { font-size: 12px; color: #9ea4b0; margin: 4px 0 0; }
+    .seg { display: inline-flex; border: 1px solid #343944; border-radius: 4px; overflow: hidden; }
+    .seg button {
+      background: transparent;
+      color: #a8aeb8;
+      border: 0;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .seg button + button { border-left: 1px solid #343944; }
+    .seg button.active { background: #e5be5b; color: #16130b; font-weight: 600; }
+
+    /* Authentic auxForever themes (auxForever/color.lua) */
+    .aux-theme-new {
+      --aux-win-bg: rgba(26, 26, 26, 0.98);
+      --aux-win-border: #000000;
+      --aux-band: #101010;
+      --aux-panel: #131313;
+      --aux-content: #2a2a2a;
+      --aux-content-bottom: #1e1e1e;
+      --aux-input-bg: #0c0c0c;
+      --aux-input-border: #404040;
+      --aux-header-bg: #222222;
+      --aux-header-text: #cfcfcf;
+      --aux-text: #ebebeb;
+      --aux-label: #a8a8a8;
+      --aux-muted: #6b6b6b;
+      --aux-accent: #e5be5b;
+      --aux-accent-text: #e5be5b;
+      --aux-accent-selected: #2a2312;
+      --aux-selected-row: rgba(229, 190, 91, 0.13);
+      --aux-stripe: rgba(255, 255, 255, 0.04);
+      --aux-hover: rgba(255, 255, 255, 0.07);
+      --aux-green: #4dcc66;
+      --aux-red: #e8574a;
+      --aux-blue: #5aa9ff;
+      --aux-blizzard: #00b4ff;
+      --aux-radius: 3px;
+    }
+    .aux-theme-classic {
+      --aux-win-bg: rgba(22, 24, 27, 0.98);
+      --aux-win-border: #2b2f35;
+      --aux-band: #16181b;
+      --aux-panel: #181a1d;
+      --aux-content: #1d2024;
+      --aux-content-bottom: #181b1f;
+      --aux-input-bg: #0f1113;
+      --aux-input-border: #3a3f46;
+      --aux-header-bg: #1d2024;
+      --aux-header-text: #8e8a81;
+      --aux-text: #f3efe6;
+      --aux-label: #a8a49b;
+      --aux-muted: #7d7a73;
+      --aux-accent: #e3a43b;
+      --aux-accent-text: #e3a43b;
+      --aux-accent-selected: #3a2e15;
+      --aux-selected-row: rgba(227, 164, 59, 0.22);
+      --aux-stripe: rgba(255, 255, 255, 0.035);
+      --aux-hover: rgba(255, 255, 255, 0.08);
+      --aux-green: #6fd39a;
+      --aux-red: #ff8a7e;
+      --aux-blue: #2992ff;
+      --aux-blizzard: #00b4ff;
+      --aux-radius: 0px;
+    }
+
+    .aux-window {
+      background: var(--aux-win-bg);
+      border: 1px solid var(--aux-win-border);
+      color: var(--aux-text);
+      border-radius: var(--aux-radius);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    .aux-band {
+      background: var(--aux-band);
+      border-bottom: 1px solid var(--aux-win-border);
+      height: 40px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .aux-footer {
+      background: var(--aux-band);
+      border-top: 1px solid var(--aux-win-border);
+      min-height: 32px;
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--aux-label);
+    }
+    .aux-panel {
+      background: var(--aux-panel);
+      border: 1px solid var(--aux-win-border);
+      border-radius: var(--aux-radius);
+    }
+    .aux-well {
+      background: var(--aux-input-bg);
+      border: 1px solid var(--aux-input-border);
+      border-radius: var(--aux-radius);
+    }
+    .aux-btn {
+      background: linear-gradient(180deg, var(--aux-content) 0%, var(--aux-content-bottom) 100%);
+      border: 1px solid var(--aux-win-border);
+      color: var(--aux-text);
+      border-radius: var(--aux-radius);
+      height: 26px;
+      padding: 0 10px;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .aux-btn:hover { border-color: var(--aux-input-border); filter: brightness(1.1); }
+    .aux-btn-active {
+      background: var(--aux-accent-selected);
+      border-color: var(--aux-accent);
+      color: var(--aux-accent-text);
+    }
+    .aux-tab {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      height: 40px;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--aux-label);
+      cursor: pointer;
+    }
+    .aux-tab:hover { color: var(--aux-text); }
+    .aux-tab.active {
+      color: var(--aux-accent-text);
+      border-bottom-color: var(--aux-accent);
+      font-weight: 600;
+    }
+    .aux-pill {
+      background: var(--aux-input-bg);
+      border: 1px solid var(--aux-input-border);
+      color: var(--aux-label);
+      border-radius: var(--aux-radius);
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .aux-pill:hover { color: var(--aux-text); }
+    .aux-pill.active {
+      background: var(--aux-accent-selected);
+      border-color: var(--aux-accent);
+      color: var(--aux-accent-text);
+    }
+    .aux-input {
+      background: var(--aux-input-bg);
+      border: 1px solid var(--aux-input-border);
+      color: var(--aux-text);
+      border-radius: var(--aux-radius);
+      padding: 4px 9px;
+      font-size: 12px;
+      outline: none;
+    }
+    .aux-input:focus { border-color: var(--aux-accent); }
+
+    .body-pad { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 640px) {
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .kpi { padding: 10px 12px; }
+    .kpi-label { font-size: 12px; color: var(--aux-label); }
+    .kpi-val { font-size: 14px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      background: var(--aux-header-bg);
+      color: var(--aux-header-text);
+      font-weight: 500;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--aux-win-border);
+      white-space: nowrap;
+    }
+    td { padding: 6px 10px; font-variant-numeric: tabular-nums; }
+    .tr-left { text-align: left; }
+    .tr-right { text-align: right; }
+    .stripe { background: var(--aux-stripe); }
+    .row-click { cursor: pointer; }
+    .row-click:hover { background: var(--aux-hover); }
+
+    .item-icon {
+      width: 22px; height: 22px; border-radius: 2px; border: 1px solid #000;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+    .item-icon-lg {
+      width: 34px; height: 34px; border-radius: 3px; border: 1px solid #000;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+    .coin-g { color: #ffd700; }
+    .coin-s { color: #c7c7cf; }
+    .coin-c { color: #eda55f; }
+    .q-common { color: #ffffff; }
+    .q-rare { color: #0070dd; }
+
+    .chart-box { position: relative; padding: 8px; }
+    .chart-tip {
+      display: none; position: absolute; top: 10px; left: 58px; z-index: 5;
+      background: rgba(12, 12, 12, 0.96); border: 1px solid var(--aux-accent);
+      border-radius: 3px; padding: 6px 10px; font-size: 12px; color: var(--aux-text);
+      pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    }
+    .decisions { font-size: 12px; color: #b5bac4; margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+    .decisions strong { color: #eceff4; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <div class="meta-card">
+      <div class="meta-top">
+        <div>
+          <h1 class="meta-title">auxForever History Pop-Out Window (0.9.2 Approved Direction)</h1>
+          <p class="meta-sub">Option A floating pop-out combining Ledger (FB-069) and 30-day Price History (FB-074). Approved by Tyler on 2026-11-29.</p>
+        </div>
+        <div class="seg">
+          <button id="btn-new" class="active" onclick="setTheme('new')">New Look</button>
+          <button id="btn-classic" onclick="setTheme('classic')">Classic Look</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="stage" class="aux-theme-new" style="display:flex; flex-direction:column; gap:12px;">
+
+      <!-- Top Bar Context -->
+      <div class="aux-window">
+        <div class="aux-band">
+          <div class="row-gap" style="gap:16px;">
+            <span style="font-size:17px; font-weight:700;">
+              <span style="color:var(--aux-text)">aux</span><span style="color:var(--aux-accent)">Forever</span>
+            </span>
+            <div class="row-gap" style="gap:12px;">
+              <button class="aux-tab active">Search</button>
+              <button class="aux-tab">Post</button>
+              <button class="aux-tab">Auctions</button>
+              <button class="aux-tab">Bids</button>
+              <button class="aux-tab">Sniper</button>
+            </div>
+          </div>
+          <div class="row-gap" style="gap:5px;">
+            <button id="top-history-btn" class="aux-btn aux-btn-active" onclick="toggleOpen()">History</button>
+            <button class="aux-btn" style="width:26px; padding:0;" title="Settings">&#9881;</button>
+            <button class="aux-btn">Full scan</button>
+            <button class="aux-btn" style="color:var(--aux-blizzard)">Blizzard UI</button>
+            <button style="background:none; border:0; color:var(--aux-label); font-size:18px; width:24px; cursor:pointer;">&times;</button>
+          </div>
+        </div>
+        <div style="background:var(--aux-panel); padding:7px 12px; font-size:12px; color:var(--aux-label); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <span>Click <strong style="color:var(--aux-accent)">History</strong> in the top bar to toggle the pop-out. Always opens to <strong>Ledger</strong> first.</span>
+          <span>Opens anywhere in the world with <code style="background:var(--aux-input-bg); color:var(--aux-text); padding:1px 5px; border-radius:2px;">/aux history</code></span>
+        </div>
+      </div>
+
+      <div id="closed-banner" class="aux-window hidden" style="padding:20px; text-align:center; color:var(--aux-label); font-size:12px;">
+        History window is closed. Click <strong style="color:var(--aux-accent)">History</strong> above to reopen it (always opens on Ledger).
+      </div>
+
+      <!-- Option A Floating Pop-Out Window -->
+      <div id="popout" class="aux-window">
+        <div class="aux-band">
+          <div class="row-gap" style="gap:14px;">
+            <span style="color:var(--aux-accent); font-weight:600; font-size:13px;">History</span>
+            <span style="color:var(--aux-muted)">|</span>
+            <button id="tab-ledger" class="aux-tab active" onclick="setTab('ledger')">Ledger</button>
+            <button id="tab-price" class="aux-tab" onclick="setTab('price')">Price History</button>
+          </div>
+          <div class="row-gap" style="gap:10px;">
+            <span style="font-size:12px; color:var(--aux-muted)">US | Normal | Alliance</span>
+            <button onclick="toggleOpen()" style="background:none; border:0; color:var(--aux-label); font-size:18px; width:24px; cursor:pointer;">&times;</button>
+          </div>
+        </div>
+
+        <div id="popout-body" class="body-pad"></div>
+
+        <div class="aux-footer">
+          <span id="footer-left"></span>
+          <span id="footer-right" style="color:var(--aux-muted)"></span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Approved Design Spec -->
+    <div class="meta-card">
+      <div style="font-weight:600; margin-bottom:8px; color:#f3f3f3;">Approved Decisions (Tyler, 2026-11-29)</div>
+      <ul class="decisions">
+        <li><strong>Layout:</strong> Option A floating movable pop-out opened from a <strong>History</strong> button next to the Settings gear (and <code>/aux history</code> anywhere in the world).</li>
+        <li><strong>Default tab:</strong> Always opens to <strong>Ledger</strong> first (Ledger on the left, Price History second).</li>
+        <li><strong>Ledger scope (FB-069):</strong> Clean layout (3 summary cards + table, no Ledger chart). Records auction buys and sales automatically (on by default, 180-day auto-trim) plus an expired/cancelled count per item. Opt-in <strong>Your Avg Buy</strong> line under Settings &gt; Tooltip Lines (off by default).</li>
+        <li><strong>Price History scope (FB-074 + FB-030):</strong> 30 days of daily history by default (pending Full Scan SavedVariables memory check), Market line + toggleable Usual / Your Avg Buy lines + Supply bars from existing daily <code>units</code>, plus a <strong>Follow selection</strong> toggle so players can lock an item while comparing.</li>
+        <li><strong>Version target:</strong> Planned for <strong>0.9.2</strong> alongside Posting Rules (FB-031).</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <script>
+    const ITEMS = {
+      linen: {
+        name: "Linen Cloth", quality: "q-common", badge: "LC", badgeBg: "#4a4236",
+        category: "Trade Goods - Cloth", yourAvgBuy: 21, yourStock: 240, expired: 1, cancelled: 2,
+        series: [
+          [29,24,22,1820],[28,25,23,1650],[27,26,24,1490],[26,24,22,1910],[25,23,21,2100],
+          [24,22,20,2340],[23,21,19,2480],[22,20,18,2610],[21,21,20,2200],[20,23,21,1980],
+          [19,25,23,1740],[18,27,25,1520],[17,29,27,1310],[16,31,28,1190],[15,30,27,1280],
+          [14,28,26,1440],[13,26,24,1690],[12,25,23,1820],[11,24,22,1950],[10,22,20,2140],
+          [9,21,19,2390],[8,20,19,2510],[7,22,20,2180],[6,24,22,1920],[5,26,24,1760],
+          [4,27,25,1610],[3,28,26,1490],[2,27,25,1580],[1,26,24,1670],[0,29,26,1410]
+        ],
+        trades: [
+          { time: "Today 11:20", type: "Sale", qty: 120, unit: 29, total: 3480, profit: 960 },
+          { time: "Yesterday", type: "Buy", qty: 200, unit: 21, total: 4200, profit: null },
+          { time: "3d ago", type: "Sale", qty: 160, unit: 28, total: 4480, profit: 1120 }
+        ]
+      },
+      swiftthistle: {
+        name: "Swiftthistle", quality: "q-common", badge: "ST", badgeBg: "#2e4a2b",
+        category: "Trade Goods - Herb", yourAvgBuy: 410, yourStock: 45, expired: 0, cancelled: 1,
+        series: [
+          [29,390,370,310],[28,405,380,295],[27,420,395,270],[26,415,390,285],[25,400,380,320],
+          [24,385,360,350],[23,395,375,330],[22,410,390,305],[21,430,410,260],[20,455,430,225],
+          [19,480,450,190],[18,520,490,155],[17,540,510,140],[16,515,485,175],[15,490,465,205],
+          [14,470,445,230],[13,450,425,260],[12,440,415,275],[11,425,400,290],[10,410,385,315],
+          [9,405,380,325],[8,420,395,295],[7,445,420,260],[6,470,445,235],[5,495,465,205],
+          [4,510,485,185],[3,535,505,160],[2,525,495,170],[1,515,490,180],[0,545,515,150]
+        ],
+        trades: [
+          { time: "Today 10:05", type: "Sale", qty: 20, unit: 545, total: 10900, profit: 2700 },
+          { time: "4d ago", type: "Buy", qty: 65, unit: 410, total: 26650, profit: null }
+        ]
+      },
+      copper: {
+        name: "Copper Ore", quality: "q-common", badge: "CO", badgeBg: "#573928",
+        category: "Trade Goods - Metal & Stone", yourAvgBuy: 48, yourStock: 100, expired: 3, cancelled: 0,
+        series: [
+          [29,56,52,920],[28,55,51,950],[27,54,50,990],[26,52,49,1040],[25,50,47,1120],
+          [24,49,46,1180],[23,48,45,1210],[22,47,44,1260],[21,49,46,1150],[20,51,48,1080],
+          [19,53,50,1010],[18,52,49,1050],[17,50,47,1110],[16,49,46,1140],[15,48,45,1190],
+          [14,47,44,1240],[13,46,43,1300],[12,45,42,1340],[11,46,43,1280],[10,48,45,1190],
+          [9,50,47,1120],[8,52,49,1050],[7,51,48,1090],[6,50,47,1130],[5,49,46,1170],
+          [4,48,45,1200],[3,47,44,1250],[2,49,46,1160],[1,51,48,1080],[0,53,50,1020]
+        ],
+        trades: [
+          { time: "2d ago", type: "Buy", qty: 100, unit: 48, total: 4800, profit: null },
+          { time: "6d ago", type: "Sale", qty: 80, unit: 52, total: 4160, profit: 480 }
+        ]
+      },
+      shadowfang: {
+        name: "Shadowfang", quality: "q-rare", badge: "SF", badgeBg: "#253b59",
+        category: "Weapon - One-Handed Sword", yourAvgBuy: 185000, yourStock: 1, expired: 4, cancelled: 2,
+        series: [
+          [29,210000,200000,3],[28,215000,205000,3],[27,220000,210000,2],[26,220000,215000,2],[25,205000,195000,4],
+          [24,198000,190000,4],[23,195000,185000,5],[22,190000,180000,5],[21,192000,185000,4],[20,200000,192000,3],
+          [19,208000,200000,3],[18,215000,208000,2],[17,225000,215000,2],[16,230000,220000,1],[15,228000,220000,2],
+          [14,220000,210000,2],[13,212000,202000,3],[12,205000,195000,3],[11,198000,190000,4],[10,195000,185000,4],
+          [9,188000,182000,5],[8,185000,180000,5],[7,195000,188000,4],[6,205000,198000,3],[5,218000,210000,2],
+          [4,225000,218000,2],[3,235000,225000,2],[2,240000,232000,1],[1,238000,230000,2],[0,245000,235000,2]
+        ],
+        trades: [
+          { time: "8d ago", type: "Buy", qty: 1, unit: 185000, total: 185000, profit: null }
+        ]
+      }
+    };
+
+    const LEDGER_TX = [
+      { itemKey: "linen", time: "Today 11:20", daysAgo: 0, type: "Sale", qty: 120, unit: 29, total: 3480, profit: 960, char: "Bankalt" },
+      { itemKey: "swiftthistle", time: "Today 10:05", daysAgo: 0, type: "Sale", qty: 20, unit: 545, total: 10900, profit: 2700, char: "Herbalt" },
+      { itemKey: "linen", time: "Yesterday", daysAgo: 1, type: "Buy", qty: 200, unit: 21, total: 4200, profit: null, char: "Bankalt" },
+      { itemKey: "copper", time: "2d ago", daysAgo: 2, type: "Buy", qty: 100, unit: 48, total: 4800, profit: null, char: "Main" },
+      { itemKey: "linen", time: "3d ago", daysAgo: 3, type: "Sale", qty: 160, unit: 28, total: 4480, profit: 1120, char: "Bankalt" },
+      { itemKey: "swiftthistle", time: "4d ago", daysAgo: 4, type: "Buy", qty: 65, unit: 410, total: 26650, profit: null, char: "Bankalt" },
+      { itemKey: "copper", time: "6d ago", daysAgo: 6, type: "Sale", qty: 80, unit: 52, total: 4160, profit: 480, char: "Main" },
+      { itemKey: "shadowfang", time: "8d ago", daysAgo: 8, type: "Buy", qty: 1, unit: 185000, total: 185000, profit: null, char: "Bankalt" },
+      { itemKey: "swiftthistle", time: "12d ago", daysAgo: 12, type: "Sale", qty: 40, unit: 495, total: 19800, profit: 3400, char: "Herbalt" },
+      { itemKey: "shadowfang", time: "19d ago", daysAgo: 19, type: "Sale", qty: 1, unit: 228000, total: 228000, profit: 43000, char: "Bankalt" }
+    ];
+
+    let state = {
+      theme: 'new',
+      open: true,
+      tab: 'ledger',
+      item: 'swiftthistle',
+      range: 30,
+      follow: true,
+      showUsual: true,
+      showAvgBuy: true,
+      showVolume: true,
+      ledgerView: 'tx',
+      ledgerType: 'All',
+      ledgerRange: 30,
+      ledgerQuery: '',
+      fromLedger: false
+    };
+
+    function fmtMoney(c, signed) {
+      if (c === null || c === undefined) return '<span style="color:var(--aux-muted)">-</span>';
+      const neg = c < 0;
+      const a = Math.abs(Math.round(c));
+      const g = Math.floor(a / 10000), s = Math.floor((a % 10000) / 100), cp = a % 100;
+      const parts = [];
+      if (g > 0) parts.push(`${g}<span class="coin-g">g</span>`);
+      if (s > 0 || g > 0) parts.push(`${g > 0 ? String(s).padStart(2, '0') : s}<span class="coin-s">s</span>`);
+      parts.push(`${(g > 0 || s > 0) ? String(cp).padStart(2, '0') : cp}<span class="coin-c">c</span>`);
+      return `${neg ? '-' : (signed && c > 0 ? '+' : '')}${parts.join(' ')}`;
+    }
+    function fmtShort(c) {
+      const a = Math.abs(Math.round(c));
+      if (a >= 10000) return (a / 10000).toFixed(a >= 100000 ? 0 : 1) + 'g';
+      if (a >= 100) return (a / 100).toFixed(a >= 1000 ? 0 : 1) + 's';
+      return a + 'c';
+    }
+    function dayLbl(d) { return d === 0 ? 'Today' : (d === 1 ? 'Yesterday' : `${d}d ago`); }
+    function median(arr) {
+      const s = [...arr].sort((a, b) => a - b);
+      const m = Math.floor(s.length / 2);
+      return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+    }
+
+    function setTheme(t) { state.theme = t; render(); }
+    function toggleOpen() {
+      state.open = !state.open;
+      if (state.open) { state.tab = 'ledger'; state.fromLedger = false; }
+      render();
+    }
+    function setTab(t) { state.tab = t; if (t === 'ledger') state.fromLedger = false; render(); }
+    function inspect(k, fromLedger) { state.item = k; state.tab = 'price'; state.fromLedger = !!fromLedger; render(); }
+    function setRange(d) { state.range = d; render(); }
+    function toggleKey(k) { state[k] = !state[k]; render(); }
+    function setLedgerView(v) { state.ledgerView = v; render(); }
+    function setLedgerType(t) { state.ledgerType = t; render(); }
+    function setLedgerRange(r) { state.ledgerRange = r; render(); }
+    function setLedgerQuery(q) { state.ledgerQuery = q; renderBody(); }
+
+    function buildChart(it) {
+      const pts = it.series.slice(-state.range);
+      const W = 780, H = 220, pL = 48, pR = 14, pT = 16, pB = 26;
+      const pW = W - pL - pR, pH = H - pT - pB;
+      const ms = pts.map(p => p[1]), ls = pts.map(p => p[2]), us = pts.map(p => p[3]);
+      const usual = median(ms);
+      let minP = Math.min(...ls), maxP = Math.max(...ms);
+      if (state.showAvgBuy && it.yourAvgBuy) {
+        minP = Math.min(minP, it.yourAvgBuy);
+        maxP = Math.max(maxP, it.yourAvgBuy);
+      }
+      const pad = Math.max(1, Math.round((maxP - minP) * 0.14));
+      minP = Math.max(0, minP - pad); maxP += pad;
+      const maxU = Math.max(...us, 1);
+      const xOf = i => pL + (pts.length > 1 ? (i / (pts.length - 1)) * pW : pW / 2);
+      const yOf = v => pT + pH - ((v - minP) / Math.max(1, maxP - minP)) * pH;
+
+      const grid = [minP, Math.round((minP + maxP) / 2), maxP].map(v => {
+        const y = yOf(v).toFixed(1);
+        return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" />
+                <text x="${pL - 6}" y="${Number(y) + 4}" text-anchor="end" font-size="12" fill="var(--aux-label)">${fmtShort(v)}</text>`;
+      }).join('');
+
+      let vol = '';
+      if (state.showVolume) {
+        const bw = Math.max(4, Math.floor((pW / pts.length) * 0.55));
+        vol = pts.map((p, i) => {
+          const bh = (p[3] / maxU) * (pH * 0.28);
+          return `<rect x="${(xOf(i) - bw / 2).toFixed(1)}" y="${(pT + pH - bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" fill="rgba(90,169,255,0.24)" rx="1" />`;
+        }).join('');
+      }
+
+      const linePts = pts.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p[1]).toFixed(1)}`).join(' ');
+      const areaPts = `${pL},${pT + pH} ${linePts} ${xOf(pts.length - 1).toFixed(1)},${pT + pH}`;
+      let refs = '';
+      if (state.showUsual) refs += `<line x1="${pL}" y1="${yOf(usual).toFixed(1)}" x2="${W - pR}" y2="${yOf(usual).toFixed(1)}" stroke="var(--aux-blue)" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.85" />`;
+      if (state.showAvgBuy && it.yourAvgBuy) refs += `<line x1="${pL}" y1="${yOf(it.yourAvgBuy).toFixed(1)}" x2="${W - pR}" y2="${yOf(it.yourAvgBuy).toFixed(1)}" stroke="var(--aux-green)" stroke-width="1.3" stroke-dasharray="3 3" opacity="0.9" />`;
+
+      const xLbls = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].map(idx => {
+        const anc = idx === 0 ? 'start' : (idx === pts.length - 1 ? 'end' : 'middle');
+        return `<text x="${xOf(idx).toFixed(1)}" y="${H - 6}" text-anchor="${anc}" font-size="12" fill="var(--aux-label)">${dayLbl(pts[idx][0])}</text>`;
+      }).join('');
+
+      const sw = pW / pts.length;
+      const hits = pts.map((p, i) => `
+        <rect x="${(xOf(i) - sw / 2).toFixed(1)}" y="${pT}" width="${sw.toFixed(1)}" height="${pH}" fill="transparent" style="cursor:crosshair"
+              onmouseenter="showTip(${p[0]}, ${p[1]}, ${p[2]}, ${p[3]}, ${xOf(i).toFixed(1)}, ${yOf(p[1]).toFixed(1)})"
+              onmouseleave="hideTip()" />
+      `).join('');
+
+      return `
+        <div class="aux-well chart-box">
+          <div id="chart-tip" class="chart-tip"></div>
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; user-select:none;">
+            <defs>
+              <linearGradient id="pFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--aux-accent)" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="var(--aux-accent)" stop-opacity="0.01"/>
+              </linearGradient>
+            </defs>
+            ${grid}${vol}
+            <polygon points="${areaPts}" fill="url(#pFill)" />
+            ${refs}
+            <polyline points="${linePts}" fill="none" stroke="var(--aux-accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+            <line id="ch" x1="0" y1="${pT}" x2="0" y2="${pT + pH}" stroke="rgba(255,255,255,0.28)" stroke-dasharray="2 2" visibility="hidden" />
+            <circle id="dot" cx="0" cy="0" r="4" fill="var(--aux-accent)" stroke="#000" stroke-width="1.5" visibility="hidden" />
+            ${xLbls}${hits}
+          </svg>
+        </div>
+      `;
+    }
+
+    function showTip(d, m, l, u, cx, cy) {
+      const tip = document.getElementById('chart-tip');
+      const ch = document.getElementById('ch');
+      const dot = document.getElementById('dot');
+      if (!tip) return;
+      ch.setAttribute('x1', cx); ch.setAttribute('x2', cx); ch.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('visibility', 'visible');
+      tip.innerHTML = `<div style="font-weight:600; color:var(--aux-accent)">${dayLbl(d)}</div>
+        <div style="margin-top:2px; display:flex; gap:12px; flex-wrap:wrap;">
+          <span>Market: ${fmtMoney(m)}</span><span>Low: ${fmtMoney(l)}</span>
+          <span style="color:var(--aux-blue)">Listed: ${u.toLocaleString()}</span>
+        </div>`;
+      tip.style.display = 'block';
+    }
+    function hideTip() {
+      const tip = document.getElementById('chart-tip');
+      const ch = document.getElementById('ch');
+      const dot = document.getElementById('dot');
+      if (tip) tip.style.display = 'none';
+      if (ch) ch.setAttribute('visibility', 'hidden');
+      if (dot) dot.setAttribute('visibility', 'hidden');
+    }
+
+    function renderLedger() {
+      const q = state.ledgerQuery.trim().toLowerCase();
+      const rows = LEDGER_TX.filter(t => {
+        if (t.daysAgo > state.ledgerRange) return false;
+        if (state.ledgerType !== 'All' && t.type !== state.ledgerType) return false;
+        if (q && !ITEMS[t.itemKey].name.toLowerCase().includes(q) && !t.char.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const earned = rows.filter(t => t.type === 'Sale').reduce((s, t) => s + t.total, 0);
+      const spent = rows.filter(t => t.type === 'Buy').reduce((s, t) => s + t.total, 0);
+      const net = earned - spent;
+      const salesN = rows.filter(t => t.type === 'Sale').length;
+      const buysN = rows.filter(t => t.type === 'Buy').length;
+
+      const byMap = {};
+      for (const t of rows) {
+        if (!byMap[t.itemKey]) byMap[t.itemKey] = { itemKey: t.itemKey, bQty: 0, bTot: 0, sQty: 0, sTot: 0, prof: 0 };
+        const b = byMap[t.itemKey];
+        if (t.type === 'Buy') { b.bQty += t.qty; b.bTot += t.total; }
+        else { b.sQty += t.qty; b.sTot += t.total; b.prof += (t.profit || 0); }
+      }
+      const byList = Object.values(byMap);
+
+      const tbl = state.ledgerView === 'tx' ? `
+        <table>
+          <thead><tr>
+            <th class="tr-left">Time</th><th class="tr-left">Type</th><th class="tr-left">Item</th>
+            <th class="tr-right">Qty</th><th class="tr-right">Unit</th><th class="tr-right">Total</th><th class="tr-right">Est. Profit</th>
+          </tr></thead>
+          <tbody>
+            ${rows.length ? rows.map((t, i) => {
+              const it = ITEMS[t.itemKey];
+              return `<tr class="${i % 2 ? 'stripe' : ''} row-click" onclick="inspect('${t.itemKey}', true)">
+                <td style="color:var(--aux-label)">${t.time}</td>
+                <td style="font-weight:600; color:${t.type === 'Sale' ? 'var(--aux-green)' : 'var(--aux-red)'}">${t.type}</td>
+                <td><div class="row-gap"><span class="item-icon" style="background:${it.badgeBg}">${it.badge}</span><span class="${it.quality}">${it.name}</span></div></td>
+                <td class="tr-right">${t.qty}</td>
+                <td class="tr-right">${fmtMoney(t.unit)}</td>
+                <td class="tr-right">${fmtMoney(t.total)}</td>
+                <td class="tr-right" style="color:${t.profit ? 'var(--aux-green)' : 'var(--aux-muted)'}">${t.profit ? fmtMoney(t.profit, true) : '-'}</td>
+              </tr>`;
+            }).join('') : `<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--aux-label)">No matching trades in this range.</td></tr>`}
+          </tbody>
+        </table>
+      ` : `
+        <table>
+          <thead><tr>
+            <th class="tr-left">Item</th><th class="tr-right">Bought</th><th class="tr-right">Sold</th>
+            <th class="tr-right">Avg Buy</th><th class="tr-right">Avg Sell</th><th class="tr-right">Exp / Canc</th><th class="tr-right">Profit</th>
+          </tr></thead>
+          <tbody>
+            ${byList.map((b, i) => {
+              const it = ITEMS[b.itemKey];
+              return `<tr class="${i % 2 ? 'stripe' : ''} row-click" onclick="inspect('${b.itemKey}', true)">
+                <td><div class="row-gap"><span class="item-icon" style="background:${it.badgeBg}">${it.badge}</span><span class="${it.quality}">${it.name}</span></div></td>
+                <td class="tr-right">${b.bQty}</td>
+                <td class="tr-right">${b.sQty}</td>
+                <td class="tr-right">${b.bQty ? fmtMoney(b.bTot / b.bQty) : '-'}</td>
+                <td class="tr-right">${b.sQty ? fmtMoney(b.sTot / b.sQty) : '-'}</td>
+                <td class="tr-right" style="color:var(--aux-label)">${it.expired} / ${it.cancelled}</td>
+                <td class="tr-right" style="color:${b.prof > 0 ? 'var(--aux-green)' : 'var(--aux-label)'}">${fmtMoney(b.prof, true)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+
+      return `
+        <div class="grid-3">
+          <div class="aux-panel kpi"><div class="kpi-label">Earned (${salesN} sales)</div><div class="kpi-val" style="color:var(--aux-green)">${fmtMoney(earned)}</div></div>
+          <div class="aux-panel kpi"><div class="kpi-label">Spent (${buysN} buys)</div><div class="kpi-val" style="color:var(--aux-red)">${fmtMoney(spent)}</div></div>
+          <div class="aux-panel kpi"><div class="kpi-label">Net Cash Flow</div><div class="kpi-val" style="color:${net >= 0 ? 'var(--aux-green)' : 'var(--aux-red)'}">${fmtMoney(net, true)}</div></div>
+        </div>
+        <div class="row-between">
+          <div class="row-gap">
+            <input class="aux-input" style="width:190px;" placeholder="Filter item or character..." value="${state.ledgerQuery.replace(/"/g, '&quot;')}" oninput="setLedgerQuery(this.value)" />
+            ${['All', 'Sale', 'Buy'].map(tp => `<button class="aux-pill ${state.ledgerType === tp ? 'active' : ''}" onclick="setLedgerType('${tp}')">${tp === 'Sale' ? 'Sales' : (tp === 'Buy' ? 'Buys' : 'All')}</button>`).join('')}
+          </div>
+          <div class="row-gap">
+            <button class="aux-pill ${state.ledgerView === 'tx' ? 'active' : ''}" onclick="setLedgerView('tx')">Trades</button>
+            <button class="aux-pill ${state.ledgerView === 'byItem' ? 'active' : ''}" onclick="setLedgerView('byItem')">By Item</button>
+            <span style="color:var(--aux-muted)">|</span>
+            ${[[7,'7d'],[14,'14d'],[30,'30d'],[999,'All']].map(([r, lbl]) => `<button class="aux-pill ${state.ledgerRange === r ? 'active' : ''}" onclick="setLedgerRange(${r})">${lbl}</button>`).join('')}
+          </div>
+        </div>
+        <div class="aux-well" style="overflow-x:auto;">${tbl}</div>
+      `;
+    }
+
+    function renderPrice() {
+      const it = ITEMS[state.item];
+      const sl = it.series.slice(-state.range);
+      const ms = sl.map(p => p[1]), ls = sl.map(p => p[2]);
+      const todayM = sl[sl.length - 1][1], usual = median(ms);
+      const pct = Math.round((todayM / Math.max(1, usual)) * 100);
+      const pctCol = pct <= 85 ? 'var(--aux-green)' : (pct >= 115 ? 'var(--aux-red)' : 'var(--aux-accent)');
+
+      return `
+        <div class="row-between">
+          <div class="row-gap">
+            ${state.fromLedger ? `<button class="aux-btn" onclick="setTab('ledger')">&larr; Back to Ledger</button>` : ''}
+            <input class="aux-input" style="width:185px;" readonly value="${it.name}" />
+            ${Object.entries(ITEMS).map(([k, o]) => `<button class="aux-pill ${k === state.item ? 'active' : ''}" onclick="inspect('${k}', ${state.fromLedger})">${o.name}</button>`).join('')}
+          </div>
+          <div class="row-gap">
+            <button class="aux-pill ${state.follow ? 'active' : ''}" onclick="toggleKey('follow')" title="Automatically update chart when clicking rows in Search, Post, or Sniper">
+              ${state.follow ? 'Following AH selection' : 'Pinned (locked)'}
+            </button>
+            <button class="aux-pill ${state.range === 14 ? 'active' : ''}" onclick="setRange(14)">14d</button>
+            <button class="aux-pill ${state.range === 30 ? 'active' : ''}" onclick="setRange(30)">30d</button>
+          </div>
+        </div>
+
+        <div class="row-between">
+          <div class="row-gap" style="gap:10px;">
+            <span class="item-icon-lg" style="background:${it.badgeBg}">${it.badge}</span>
+            <div>
+              <div style="font-size:14px; font-weight:600;" class="${it.quality}">${it.name}</div>
+              <div style="font-size:12px; color:var(--aux-label)">${it.category} &middot; Expired: ${it.expired} &middot; Cancelled: ${it.cancelled}</div>
+            </div>
+          </div>
+          <div class="row-gap">
+            <button class="aux-pill ${state.showUsual ? 'active' : ''}" onclick="toggleKey('showUsual')"><span style="color:var(--aux-blue)">--</span> Usual</button>
+            <button class="aux-pill ${state.showAvgBuy ? 'active' : ''}" onclick="toggleKey('showAvgBuy')"><span style="color:var(--aux-green)">--</span> Avg Buy</button>
+            <button class="aux-pill ${state.showVolume ? 'active' : ''}" onclick="toggleKey('showVolume')">Supply bars</button>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="aux-panel kpi"><div class="kpi-label">Today's Market</div><div class="kpi-val">${fmtMoney(todayM)} <span style="font-size:12px; font-weight:400; color:${pctCol}">(${pct}%)</span></div></div>
+          <div class="aux-panel kpi"><div class="kpi-label">Usual (${state.range}d)</div><div class="kpi-val">${fmtMoney(usual)}</div></div>
+          <div class="aux-panel kpi"><div class="kpi-label">${state.range}d Low / High</div><div class="kpi-val" style="font-size:12px; margin-top:4px;">${fmtMoney(Math.min(...ls))} / ${fmtMoney(Math.max(...ms))}</div></div>
+          <div class="aux-panel kpi"><div class="kpi-label">Your Avg Buy</div><div class="kpi-val">${fmtMoney(it.yourAvgBuy)} <span style="font-size:12px; font-weight:400; color:var(--aux-label)">(own ${it.yourStock})</span></div></div>
+        </div>
+
+        ${buildChart(it)}
+
+        <div class="aux-panel" style="overflow:hidden;">
+          <div style="background:var(--aux-header-bg); color:var(--aux-header-text); padding:6px 10px; font-size:12px; border-bottom:1px solid var(--aux-win-border); display:flex; justify-content:space-between;">
+            <span>Your recent trades for ${it.name}</span>
+            <button onclick="setTab('ledger')" style="background:none; border:0; color:var(--aux-accent); cursor:pointer; font-size:12px;">Open full Ledger &rarr;</button>
+          </div>
+          <table>
+            <thead><tr>
+              <th class="tr-left">Time</th><th class="tr-left">Type</th><th class="tr-right">Qty</th><th class="tr-right">Unit</th><th class="tr-right">Total</th><th class="tr-right">Profit</th>
+            </tr></thead>
+            <tbody>
+              ${it.trades.map((tr, i) => `<tr class="${i % 2 ? 'stripe' : ''}">
+                <td style="color:var(--aux-label)">${tr.time}</td>
+                <td style="font-weight:600; color:${tr.type === 'Sale' ? 'var(--aux-green)' : 'var(--aux-red)'}">${tr.type}</td>
+                <td class="tr-right">${tr.qty}</td>
+                <td class="tr-right">${fmtMoney(tr.unit)}</td>
+                <td class="tr-right">${fmtMoney(tr.total)}</td>
+                <td class="tr-right" style="color:${tr.profit ? 'var(--aux-green)' : 'var(--aux-muted)'}">${tr.profit ? fmtMoney(tr.profit, true) : '-'}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderBody() {
+      document.getElementById('popout-body').innerHTML = state.tab === 'ledger' ? renderLedger() : renderPrice();
+      document.getElementById('footer-left').textContent = state.tab === 'ledger'
+        ? 'Click any row to open that item\'s Price History chart.'
+        : 'Hover the chart for daily Market, Low, and Supply. Toggle Follow selection to lock an item.';
+      document.getElementById('footer-right').textContent = state.tab === 'ledger'
+        ? 'Auto-trims after 180 days'
+        : 'Tooltip "Your Avg Buy": off by default in Settings';
+    }
+
+    function render() {
+      const stage = document.getElementById('stage');
+      stage.className = state.theme === 'new' ? 'aux-theme-new' : 'aux-theme-classic';
+      document.getElementById('btn-new').className = state.theme === 'new' ? 'active' : '';
+      document.getElementById('btn-classic').className = state.theme === 'classic' ? 'active' : '';
+      document.getElementById('top-history-btn').className = `aux-btn ${state.open ? 'aux-btn-active' : ''}`;
+      document.getElementById('popout').classList.toggle('hidden', !state.open);
+      document.getElementById('closed-banner').classList.toggle('hidden', state.open);
+      document.getElementById('tab-ledger').className = `aux-tab ${state.tab === 'ledger' ? 'active' : ''}`;
+      document.getElementById('tab-price').className = `aux-tab ${state.tab === 'price' ? 'active' : ''}`;
+      if (state.open) renderBody();
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -8,56 +8,75 @@ saved is exported in `docs/test-results/test-page-results.md`.
 
 If BugSack shows an error at any point, copy its full text into that step's note.
 
-## Current build: 0.9.1 build 1 (testing)
+## Current build: 0.9.1 build 2 (testing)
 
-Built 2026-11-22 (Gemini Neon): **Crafting Shopping List** (`FB-023`, Kortan: Option A 4th Search
-sub-tab, Craft count stepper, Vendor vs AH comparison, multi-tier pricing, 1-click buy loop with
-auto-advance) and **opt-in Alt Inventory tracking** (starts completely off by default; per-character
-`Owned` tooltips, `Count alts` switch, bank/account bank/mail snapshots, and **Clear inventory**
-button in Options). Includes the released `0.9.0.1` multi-item posting fix (`FB-067`).
-Zip `auxForever-0.9.1-build1.zip`; **full game restart required** (two new Lua files:
-`core/inventory.lua` and `tabs/search/shopping.lua`).
+Built 2026-11-29 (Gemini Neon): builds on 0.9.1 build 1 (**Crafting Shopping List** `FB-023` and
+**opt-in Alt Inventory** `FB-023`/`FB-070`) and adds active **AH listings** to Alt Inventory
+(`bags, bank, AH, mail`), four bug fixes (**Region-Ruleset SavedVariables & Forever surnames**
+`FB-065`, **recipe tooltips pricing the recipe itself** `FB-076`, **Blizzard UI full-scale
+off-screen parking** `FB-073`, and **Waylaid Crate: Apprentice Curiosities tooltip** `FB-072`), the
+sortable **Auctions tab `Total` column** (`FB-077`), and **Post tab keeping typed partial
+quantity** (`FB-071`).
+Zip `auxForever-0.9.1-build2.zip`; **full game restart required** when updating from `0.9` or
+`0.9.0.1` (`core/inventory.lua` and `tabs/search/shopping.lua` are new Lua files; `/reload` is
+enough only if you already installed `0.9.1 build 1`).
 
-- [ ] 1. Opt-in default state check (before turning anything on). After restarting the game and
-      logging in, open your bags and point the mouse at any item you own (without clicking). Confirm
-      there is **no** `Owned:` block in the tooltip yet. Then type `/aux settings` (or click the
-      Settings gear at the auction house) and look at the right column under **TOOLTIP LINES**:
-      confirm **Inventory counts** is present and switched **off**.
-- [ ] 2. Open Shopping List from Professions (`FB-023`). At the auction house, open your
-      Professions window, pick a craftable recipe with at least 2 materials (ideally one that uses
-      a vendor item like thread, dye, or vial if you have visited a vendor that sells it), and
-      click **Search in aux** (or Alt-click a recipe link). Confirm auxForever switches straight to
-      the new 4th **Shopping List** sub-tab, shows the recipe title, profit line, and all materials
-      cleanly without overlapping the Craft stepper, Count alts switch, or Refresh prices button.
-- [ ] 3. Craft count stepper and vendor vs AH check. On the Shopping List header, click **+** (or
-      type `3` into the Craft box and press Enter). Confirm the second column header updates to
-      `For 3`, **Need** subtracts what is already in your bags, and the buy bar at the bottom
-      pre-fills the exact **Need** quantity for the selected AH material. If the recipe has a
-      material marked **Vendor** (green), left-click that row: confirm the buy bar warns that it is
-      cheaper at a vendor while still leaving the **Buy** button clickable if AH listings exist.
-- [ ] 4. Right-click to inspect listings and return. Right-click any material row on the Shopping
-      List. Confirm it jumps to **Search Results** showing that item's exact listings. Then click
-      the **Shopping List** sub-tab button again and confirm your recipe and Craft count are still
-      intact.
-- [ ] 5. Buy loop and auto-advance (cheap test craft). Pick a cheap recipe where you need at least
-      2 AH materials (for example a Linen or Copper recipe, or 1 cheap reagent), make sure the
-      first AH material row is selected, and click **Buy** on the buy bar. Confirm the purchase
-      goes through, that row flips to green **Done** (`Ready`), the `"Bought ..."` message stays
-      visible in the buy bar, and the selection automatically moves to the next unbought AH
-      material with its exact **Need** pre-filled.
-- [ ] 6. Opt-in Alt Inventory tooltips, bank, and mail. Turn on **Count alts** on the Shopping List
-      (or turn on **Settings > Tooltip Lines > Inventory counts**). Point the mouse at an item in
-      your bags and confirm the per-character `Owned:` block appears showing `<Character> (You)`
-      with your bag count. Visit your bank once and your mailbox once (if you have any mail), then
-      close both and hover an item that sits in your bank or mail: confirm the tooltip now shows
-      `bags, bank, mail` accurately and keeps the bank/mail count after closing them. (Optional:
-      log onto an alt on the same realm and faction, log back, and confirm both characters appear
-      on separate class-colored lines and **Count alts** subtracts the alt's stock from **Need**.)
-- [ ] 7. Turning off + Clear inventory check. Open **Escape > Options > AddOns > auxForever** (or
-      `/aux settings`), click **Clear inventory** at the bottom, confirm the confirmation popup
-      appears, and click **Cancel** (or **Accept** if you want to wipe saved snapshots). Then turn
-      both **Inventory counts** and **Count alts** back off (if you want them off) and confirm the
-      `Owned:` lines disappear from tooltips right away.
+- [ ] 1. Saved data migration and Region-Ruleset key (`FB-065`). After a full game restart and
+      logging in, check that BugSack shows no errors. Paste this line into chat and copy the printed
+      text into this step's note:
+      `/run local k={} for r in pairs(aux.faction) do k[#k+1]=r end print('FB065:', table.concat(k, ', '))`
+      Confirm chat prints your new `Region-Ruleset|Faction` key (for example `US-Normal|Horde` or
+      `US-PvP|Alliance`), and confirm your existing price history, favorite searches, and Sniper
+      data are still intact (not wiped empty).
+- [ ] 2. Blizzard UI button and side panel (`FB-073`, `FB-034`). At the auction house, click
+      **Blizzard UI** in the top right of auxForever. Confirm Blizzard's Auction House window opens
+      cleanly at full size with normal, unwarped tabs (and clean UI skin / TSM tab if you use any).
+      Click **Blizzard UI** again to hide it, then open your **Professions** window (or Character
+      Sheet) and confirm the side window stays in its normal left position and Blizzard's auction
+      house window does not reappear over aux.
+- [ ] 3. Recipe tooltip pricing (`FB-076`). Search `plans:` or `recipe:` on the Search tab (or
+      point the mouse at a recipe item in your bags without clicking). Confirm `Value:` and
+      `Vendor:` at the bottom of the tooltip reflect the **recipe item** itself (matching the
+      recipe's auction house price), NOT the crafted gear or potion shown inside the recipe tooltip.
+- [ ] 4. Waylaid Crate: Apprentice Curiosities tooltip (`FB-072`). Search
+      `waylaid crate: apprentice curiosities` on the Search tab and point the mouse at the result
+      (without clicking). Confirm the **Cheapest fill price** block appears at the bottom listing
+      Strange Dust, Greater Magic Essence, Small Glimmering Shard, and Large Glimmering Shard. (If
+      you have one in your bags, point at it in your bags too.)
+- [ ] 5. Post tab keeps typed partial quantity (`FB-071`). On the **Post** tab, click a trade good
+      stack of 3 or more items in your bags (for example Rough Stone or Linen Cloth), type `1` into
+      the **Quantity** box, and click **Post**. Confirm it posts 1 unit and leaves `1` in the
+      **Quantity** box (instead of snapping back to Max). Then click a different item in the left
+      list and confirm the new item still starts at Max.
+- [ ] 6. Auctions tab `Total` column (`FB-077`). Open the **Auctions** tab (with at least one
+      multi-unit listing if you have one, such as posting 2 cheap items). Confirm there is a new
+      **Total** column right next to **Your price (per item)** showing `Qty x Your price` cleanly
+      with no clipped headers, and click the **Total** column header to confirm it sorts by total
+      gold.
+- [ ] 7. Opt-in Alt Inventory starts off (`FB-023`, `FB-070`). Before turning tracking on, point
+      the mouse at any item in your bags (without clicking) and confirm there is **no** `Owned:`
+      block in the tooltip yet. Type `/aux settings`, look under **TOOLTIP LINES**, and confirm
+      **Inventory counts** is present and switched **off**.
+- [ ] 8. Shopping List from Professions (`FB-023`). At the auction house, open your **Professions**
+      window, pick a craftable recipe with at least 2 materials, and click **Search in aux**.
+      Confirm aux switches to the new 4th **Shopping List** sub-tab showing the recipe title,
+      profit line, and materials cleanly. Click **+** next to **Craft** to change it to `2` or `3`,
+      confirm **Need** updates and pre-fills the buy bar, then right-click a material to inspect
+      **Search Results** and click **Shopping List** again to confirm your recipe and Craft count
+      are still intact.
+- [ ] 9. Shopping List 1-click buy and auto-advance (`FB-023`). Pick a cheap recipe where you need
+      at least 2 auction house materials (for example a Linen or Copper craft), select the first
+      material row, and click **Buy**. Confirm the purchase succeeds, the row turns green **Done**,
+      the `"Bought ..."` message stays visible, and selection automatically moves to the next
+      needed auction house material with its exact **Need** pre-filled.
+- [ ] 10. Alt Inventory on: bags, bank, AH, mail (`FB-070`). Turn on **Settings > Tooltip Lines >
+      Inventory counts** (or **Count alts** on the Shopping List). Open the **Auctions** tab once
+      (if you have an active listing) and point the mouse at that item in your bags or search
+      results: confirm the `Owned:` block shows your character name (with surname if you have one)
+      and `bags` / `AH` counts (plus `bank` / `mail` once opened). In `/aux settings`, click
+      **Clear inventory** to confirm the confirmation popup appears (click Cancel unless you want
+      to wipe it), then turn both switches back off if desired and confirm `Owned:` disappears right
+      away.
 
 ## 0.9.0.1 build 1 (tested 2026-11-23)
 
@@ -554,7 +573,7 @@ restart**. Have a few gold on you, and pick a cheap row to buy.
 ## Upgrades experiments (branch `search-upgrade-support`, before any code)
 
 Two short checks that decide how the Upgrades tab reads item stats and your spec
-(`docs/upgrades.md`; E12 and E13 in `docs/forever-auction-house.md`). Paste each command into the chat
+(`docs/upgrades.md`; E14 and E15 in `docs/forever-auction-house.md`). Paste each command into the chat
 box and press Enter, then screenshot what the chat prints.
 
 Results 2026-11-16 (Ben): 1 worked, on a bag item and on a row's icon in aux's results; 2 was blocked by the game ("ForceTaint_Strong has been blocked
@@ -577,7 +596,7 @@ from an action only available to the Blizzard UI"), so aux will not use it; 3 pr
       It prints your class, then one line per talent tree. Screenshot it and say how many points
       you have in each tree, so we can match the numbers.
 
-- [x] 4. **The game's stat names (E14).** Done 2026-11-16: three screenshots of the list. The
+- [x] 4. **The game's stat names (E16).** Done 2026-11-16: three screenshots of the list. The
       second half: Brutal War Axe of the Sorcerer showed Intellect, Spell Power (one name), DPS and
       Stamina. An item with Hit, Crit or MP5 is still to check.
       Command was: Paste:

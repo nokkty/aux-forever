@@ -348,9 +348,10 @@ end
 
 local function format_places(entry)
     local parts = {}
-    if entry.bags > 0 then tinsert(parts, entry.bags .. ' bags') end
-    if entry.bank > 0 then tinsert(parts, entry.bank .. ' bank') end
-    if entry.mail > 0 then tinsert(parts, entry.mail .. ' mail') end
+    if (entry.bags or 0) > 0 then tinsert(parts, entry.bags .. ' bags') end
+    if (entry.bank or 0) > 0 then tinsert(parts, entry.bank .. ' bank') end
+    if (entry.ah or 0) > 0 then tinsert(parts, entry.ah .. ' AH') end
+    if (entry.mail or 0) > 0 then tinsert(parts, entry.mail .. ' mail') end
     return table.concat(parts, ', ')
 end
 
@@ -956,7 +957,7 @@ do
         if current_plan and current_plan.include_alts then
             if not tooltip_has_inv then
                 for _, entry in ipairs(row.entries or empty) do
-                    if not entry.is_self or entry.bank > 0 or entry.mail > 0 then
+                    if not entry.is_self or (entry.bank or 0) > 0 or (entry.ah or 0) > 0 or (entry.mail or 0) > 0 then
                         local label = '  ' .. entry.name .. (entry.is_self and ' (You)' or '')
                         GameTooltip:AddDoubleLine(label, format_places(entry), r, g, b, 1, 1, 1)
                     end

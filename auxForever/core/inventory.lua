@@ -66,7 +66,7 @@ local function store()
 end
 
 local function player_name()
-    local name = UnitName and UnitName('player')
+    local name = aux.player_name and aux.player_name() or (UnitName and UnitName('player'))
     if type(name) == 'string' and name ~= '' then
         return name
     end
@@ -91,11 +91,12 @@ local function ensure_self_entry()
     end
     local entry = inv.chars[name]
     if type(entry) ~= 'table' then
-        entry = {bags = {}, bank = {}, mail = {}}
+        entry = {bags = {}, bank = {}, ah = {}, mail = {}}
         inv.chars[name] = entry
     end
     entry.bags = entry.bags or {}
     entry.bank = entry.bank or {}
+    entry.ah = entry.ah or {}
     entry.mail = entry.mail or {}
     local class = player_class()
     if class then
@@ -223,6 +224,37 @@ function M.scan_mail()
     return true
 end
 
+-- Active AH listings snapshot: only updated when OWNED_AUCTIONS_UPDATED fires so visiting the world
+-- outside the auction house never overwrites a character's saved AH counts with zero. Sold auctions
+-- are excluded (their gold is waiting in the mail, not items still listed).
+function M.scan_auctions()
+    if not is_enabled() then
+        return false
+    end
+    local entry = ensure_self_entry()
+    if not entry or not (C_AuctionHouse and C_AuctionHouse.GetNumOwnedAuctions and C_AuctionHouse.GetOwnedAuctionInfo) then
+        return false
+    end
+    aux.wipe(entry.ah)
+    local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold
+    local n = C_AuctionHouse.GetNumOwnedAuctions() or 0
+    for i = 1, n do
+        local owned = C_AuctionHouse.GetOwnedAuctionInfo(i)
+        if type(owned) == 'table' and owned.status ~= sold then
+            local item_id = owned.itemKey and owned.itemKey.itemID
+            local qty = owned.quantity
+            if type(item_id) == 'number' and item_id > 0
+                    and not is_secret(item_id) and not is_secret(qty) then
+                qty = type(qty) == 'number' and qty > 0 and qty or 1
+                entry.ah[item_id] = (entry.ah[item_id] or 0) + qty
+            end
+        end
+    end
+    entry.ah_at = time()
+    notify_changed()
+    return true
+end
+
 local function kill_listeners()
     for _, id in ipairs(listener_ids) do
         aux.kill_listener(id)
@@ -276,6 +308,9 @@ local function register_listeners()
     end)
     on('MAIL_CLOSED', function()
         mail_open = false
+    end)
+    on('OWNED_AUCTIONS_UPDATED', function()
+        scan_auctions()
     end)
 end
 
@@ -344,7 +379,7 @@ function M.live_bag_count(item_id)
 end
 
 -- Returns: total, entries (current character first, then alts alphabetically), account_bank_count
--- Each entry: {name, class, is_self, bags, bank, mail, total}
+-- Each entry: {name, class, is_self, bags, bank, ah, mail, total}
 function M.item_breakdown(item_id)
     if type(item_id) ~= 'number' or item_id <= 0 then
         return 0, {}, 0
@@ -358,8 +393,9 @@ function M.item_breakdown(item_id)
     local self_entry = me and chars[me]
     local self_bags = live_bag_count(item_id)
     local self_bank = is_enabled() and self_entry and self_entry.bank and self_entry.bank[item_id] or 0
+    local self_ah = is_enabled() and self_entry and self_entry.ah and self_entry.ah[item_id] or 0
     local self_mail = is_enabled() and self_entry and self_entry.mail and self_entry.mail[item_id] or 0
-    local self_total = self_bags + self_bank + self_mail
+    local self_total = self_bags + self_bank + self_ah + self_mail
     if self_total > 0 then
         tinsert(entries, {
             name = me or 'You',
@@ -367,6 +403,7 @@ function M.item_breakdown(item_id)
             is_self = true,
             bags = self_bags,
             bank = self_bank,
+            ah = self_ah,
             mail = self_mail,
             total = self_total,
         })
@@ -385,8 +422,9 @@ function M.item_breakdown(item_id)
             local c = chars[name]
             local bags = c and c.bags and c.bags[item_id] or 0
             local bank = c and c.bank and c.bank[item_id] or 0
+            local ah = c and c.ah and c.ah[item_id] or 0
             local mail = c and c.mail and c.mail[item_id] or 0
-            local char_total = bags + bank + mail
+            local char_total = bags + bank + ah + mail
             if char_total > 0 then
                 tinsert(entries, {
                     name = name,
@@ -394,6 +432,7 @@ function M.item_breakdown(item_id)
                     is_self = false,
                     bags = bags,
                     bank = bank,
+                    ah = ah,
                     mail = mail,
                     total = char_total,
                 })
@@ -407,7 +446,7 @@ function M.item_breakdown(item_id)
     return total, entries, account_bank
 end
 
--- Counts for the Shopping List: self_bags (always live), extra_have (this char's bank/mail +
+-- Counts for the Shopping List: self_bags (always live), extra_have (this char's bank/AH/mail +
 -- alts + account bank, only when include_alts is true and tracking is enabled), and breakdown.
 function M.shopping_counts(item_id, include_alts)
     local self_bags = live_bag_count(item_id)
@@ -421,11 +460,13 @@ end
 
 local function format_places(entry)
     local parts = {}
-    if entry.bags > 0 then tinsert(parts, entry.bags .. ' bags') end
-    if entry.bank > 0 then tinsert(parts, entry.bank .. ' bank') end
-    if entry.mail > 0 then tinsert(parts, entry.mail .. ' mail') end
+    if (entry.bags or 0) > 0 then tinsert(parts, entry.bags .. ' bags') end
+    if (entry.bank or 0) > 0 then tinsert(parts, entry.bank .. ' bank') end
+    if (entry.ah or 0) > 0 then tinsert(parts, entry.ah .. ' AH') end
+    if (entry.mail or 0) > 0 then tinsert(parts, entry.mail .. ' mail') end
     return table.concat(parts, ', ')
 end
+M.format_places = format_places
 
 -- Per-character inventory block for item tooltips (Tyler, 2026-11-22: per character, opt-in,
 -- starts off). Adds nothing when the player owns 0 of the item.
@@ -459,6 +500,7 @@ function M.memory_counts()
         for _, c in pairs(inv.chars) do
             for _ in pairs(c.bags or empty) do items = items + 1 end
             for _ in pairs(c.bank or empty) do items = items + 1 end
+            for _ in pairs(c.ah or empty) do items = items + 1 end
             for _ in pairs(c.mail or empty) do items = items + 1 end
         end
         for _ in pairs(inv.account_bank or empty) do items = items + 1 end

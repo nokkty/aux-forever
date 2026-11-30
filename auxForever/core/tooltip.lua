@@ -76,37 +76,90 @@ end
 -- 0.9 (FB-056, user_kc0ds7pqedmptpep): read the link from tooltip data with secret-value guards
 -- before falling back to pcall(tooltip.GetItem). Blizzard's TooltipUtil.GetDisplayedItem calls
 -- C_Item.GetItemLinkByGUID and GetItemInfo without checking issecretvalue first.
+-- 0.9.1 (FB-076, reebs071): on Forever, recipe tooltips put the recipe ID in data.id while
+-- data.hyperlink (and tooltip:GetItem) can hold the nested crafted item's hyperlink. Prefer
+-- data.guid first (matching Blizzard's TooltipUtil.GetDisplayedItem), reject any link whose parsed
+-- item ID differs from data.id, and fall back to the recipe's own link or item ID.
 local function tooltip_link(tooltip, data)
-    local link
-    if type(data) == 'table' then
-        if data.hyperlink ~= nil then
-            if is_secret(data.hyperlink) then
+    local expected_id
+    if type(data) == 'table' and data.id ~= nil then
+        if is_secret(data.id) then
+            return nil
+        end
+        if type(data.id) == 'number' and data.id > 0 then
+            expected_id = data.id
+        end
+    end
+
+    local function valid_link(candidate)
+        if type(candidate) ~= 'string' or is_secret(candidate) or not strfind(candidate, 'item:', 1, true) then
+            return nil
+        end
+        if expected_id then
+            local parsed_id = info.parse_link(candidate)
+            if parsed_id ~= expected_id then
                 return nil
             end
-            link = data.hyperlink
-        elseif data.guid ~= nil then
+        end
+        return candidate
+    end
+
+    local link
+    if type(data) == 'table' then
+        if data.guid ~= nil then
             if is_secret(data.guid) then
                 return nil
             end
             if C_Item and C_Item.GetItemLinkByGUID then
                 local ok, resolved = pcall(C_Item.GetItemLinkByGUID, data.guid)
-                if ok and type(resolved) == 'string' and not is_secret(resolved) then
-                    link = resolved
+                if ok then
+                    link = valid_link(resolved)
+                end
+            end
+        end
+        if not link and data.hyperlink ~= nil then
+            if is_secret(data.hyperlink) then
+                return nil
+            end
+            link = valid_link(data.hyperlink)
+        end
+    end
+    if not link and type(tooltip) == 'table' and type(tooltip.processingInfo) == 'table' then
+        local pi = tooltip.processingInfo
+        local args = pi.getterArgs
+        if args then
+            if pi.getterName == 'GetHyperlink' then
+                link = valid_link(args[1])
+            elseif pi.getterName == 'GetBagItem' and C_Container and C_Container.GetContainerItemLink then
+                local ok, resolved = pcall(C_Container.GetContainerItemLink, args[1], args[2])
+                if ok then
+                    link = valid_link(resolved)
                 end
             end
         end
     end
-    if not link and tooltip.GetItem then
+    if not link and tooltip and tooltip.GetItem then
         local ok, _, item_link = pcall(tooltip.GetItem, tooltip)
         if ok then
-            link = item_link
+            link = valid_link(item_link)
         end
     end
-    if type(link) ~= 'string' or is_secret(link) or not strfind(link, 'item:', 1, true) then
-        return nil
+    if not link and expected_id then
+        local item_info = info.item(expected_id)
+        link = item_info and valid_link(item_info.link)
+        if not link and C_Item and C_Item.GetItemInfo then
+            local ok, _, item_link = pcall(C_Item.GetItemInfo, expected_id)
+            if ok then
+                link = valid_link(item_link)
+            end
+        end
+        if not link then
+            link = 'item:' .. expected_id
+        end
     end
     return link
 end
+M.tooltip_link = tooltip_link
 
 function aux.event.AUX_LOADED()
     settings = aux.character_data.tooltip

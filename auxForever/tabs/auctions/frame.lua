@@ -44,12 +44,20 @@ local function status_text(record)
     return aux.color.label.enabled('Not checked')
 end
 
+local function row_total(record)
+    local total = ceil(record.buyout_price or 0)
+    if total <= 0 and (record.unit_buyout_price or 0) > 0 then
+        total = ceil(record.unit_buyout_price * max(1, record.count or 1))
+    end
+    return total
+end
+
 M.columns = {
     auction_listing.requirement_column(),
     auction_listing.item_level_column(),
     {
         title = 'Item',
-        width = .28,
+        width = .26,
         init = auction_listing.item_column_init,
         fill = auction_listing.item_column_fill,
         cmp = function(a, b, desc)
@@ -80,7 +88,7 @@ M.columns = {
     },
     {
         title = 'Your price\n(per item)',
-        width = .13,
+        width = .12,
         align = 'RIGHT',
         fill = function(cell, record)
             local price = ceil(record.unit_buyout_price or 0)
@@ -90,9 +98,22 @@ M.columns = {
             return sort_util.compare(a.unit_buyout_price or 0, b.unit_buyout_price or 0, desc)
         end,
     },
+    -- 0.9.1 (FB-077, ThePurplePhoenixx): gross total (qty x price per item) without mental math
+    {
+        title = 'Total',
+        width = .12,
+        align = 'RIGHT',
+        fill = function(cell, record)
+            local total = row_total(record)
+            cell.text:SetText(total > 0 and money.to_string(total, true) or '---')
+        end,
+        cmp = function(a, b, desc)
+            return sort_util.compare(row_total(a), row_total(b), desc)
+        end,
+    },
     {
         title = 'Lowest other\n(per item)',
-        width = .13,
+        width = .12,
         align = 'RIGHT',
         fill = function(cell, record)
             local status, _, lowest = auction_status(record)
@@ -126,7 +147,7 @@ listing = auction_listing.new(frame.listing, 22, columns)
 -- prices of an item under one row hid them, and on Forever several posted items are several
 -- identical auctions, which the Qty column showed as one.
 listing.one_row_each = true
-listing:SetSort(3, 8)
+listing:SetSort(3, 9)
 listing:Reset()
 listing.alt_hint = 'Alt-click: cancel'
 listing:SetHandler('OnClick', function(row, button)

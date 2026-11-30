@@ -624,7 +624,9 @@ function post_auction()
                     update_item(next_item)
                 end
             else
-                update_item(selected_item)
+                -- 0.9.1 (FB-071, user_xfnva6wai40ziruy): keep the player's typed partial quantity
+                -- (clamped to remaining stock) instead of resetting back to Max after every post.
+                update_item(selected_item, stack_count_input:GetNumber() >= 1)
             end
         end
         refresh = true
@@ -929,7 +931,7 @@ function quantity_update(maximize_count)
     refresh = true
 end
 
-function update_item(item)
+function update_item(item, keep_count)
     local settings = read_settings(item.key)
 
     item.unit_vendor_price = select(11, GetItemInfo(item.item_id)) or 0
@@ -951,7 +953,7 @@ function update_item(item)
 
     stack_size_input.max_value = 1
     stack_size_input:SetNumber(1)
-    quantity_update(true)
+    quantity_update(not keep_count)
 
     unit_start_price_input:SetText(money.to_string(settings.start_price, true, nil, nil, true))
     unit_buyout_price_input:SetText(money.to_string(settings.buyout_price, true, nil, nil, true))

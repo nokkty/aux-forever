@@ -20,7 +20,9 @@ local history = require 'aux.core.history'
 local bundles_of = {}
 
 local function plain(text)
-    return (text:gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''))
+    -- 0.9.1 (FB-072, sarrathsilentstrider): Forever uses named color tags (for example |cnIQ1:)
+    -- in crate descriptions such as Waylaid Crate: Apprentice Curiosities alongside hex |cAARRGGBB.
+    return (text:gsub('|cn[^:]+:', ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''))
 end
 
 -- the bundles in a tooltip's lines (strings; a line may hold several rows), or nil when the item
@@ -87,6 +89,11 @@ local function use_text_pending(item_id, texts)
     return true
 end
 
+local function is_waylaid_crate_item(item_info)
+    local name = item_info and item_info.name
+    return type(name) == 'string' and strfind(strlower(name), 'waylaid crate', 1, true) ~= nil
+end
+
 -- the bundles of a crate, read from its tooltip lines the first time and kept. texts is the lines,
 -- or a function that reads them (only called the first time). An item that is not a crate is kept
 -- as one too, but only once the game has loaded it: before that its tooltip can be a bare
@@ -95,7 +102,10 @@ function M.crate_bundles(item_id, texts)
     if bundles_of[item_id] == nil and texts then
         if type(texts) == 'function' then texts = texts() end
         local bundles = crate_bundles_from_text(texts)
-        if bundles or (info.item(item_id) and not use_text_pending(item_id, texts)) then
+        local item_info = not bundles and info.item(item_id) or nil
+        -- 0.9.1 (FB-072): never lock a Waylaid Crate to false for the whole session if a bag hover
+        -- happened before its Use spell text finished loading. Non-crates still cache false once.
+        if bundles or (item_info and not is_waylaid_crate_item(item_info) and not use_text_pending(item_id, texts)) then
             bundles_of[item_id] = bundles or false
         end
         return bundles
@@ -103,12 +113,13 @@ function M.crate_bundles(item_id, texts)
     return bundles_of[item_id] or nil
 end
 
--- the text of a tooltip's lines: from the tooltip data the game hands aux's post-call, else from
--- the tooltip's own lines. Text the game keeps from addons is skipped.
+-- the text of a tooltip's lines: from the tooltip data the game hands aux's post-call, plus any
+-- rendered tooltip lines omitted from data.lines. Text the game keeps from addons is skipped.
 function M.tooltip_texts(tooltip, data)
-    local texts = {}
+    local texts, seen = {}, {}
     local function add(text)
-        if type(text) == 'string' and not (issecretvalue and issecretvalue(text)) then
+        if type(text) == 'string' and not (issecretvalue and issecretvalue(text)) and not seen[text] then
+            seen[text] = true
             tinsert(texts, text)
         end
     end
@@ -116,11 +127,15 @@ function M.tooltip_texts(tooltip, data)
         for _, line in ipairs(data.lines) do
             if type(line) == 'table' then add(line.leftText) end
         end
-    elseif tooltip and tooltip.GetName and tooltip.NumLines then
+    end
+    if tooltip and tooltip.GetName and tooltip.NumLines then
         local name = tooltip:GetName()
-        for i = 1, name and tooltip:NumLines() or 0 do
-            local line = _G[name .. 'TextLeft' .. i]
-            add(line and line:GetText())
+        local count = tooltip:NumLines()
+        if type(name) == 'string' and type(count) == 'number' then
+            for i = 1, count do
+                local line = _G[name .. 'TextLeft' .. i]
+                add(line and line.GetText and line:GetText())
+            end
         end
     end
     return texts

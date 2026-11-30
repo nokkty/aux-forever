@@ -71,13 +71,46 @@ List and opt-in Alt Inventory Lua files.
   right-clicking any material inspects its full listings on **Search Results** without losing your
   Shopping List. (suggested by Kortan)
 - **Opt-in Alt Inventory tracking (off by default):** Added optional per-character inventory
-  snapshots (bags, character bank and account bank once opened, and mailbox attachments once
-  opened, per realm and faction). Starts completely off with zero active event listeners until you
-  turn on **Settings > Tooltip Lines > Inventory counts** (shows a per-character `Owned` breakdown
-  in item tooltips), flip **Count alts** on the Shopping List (subtracts your bank, mail, and other
-  characters' stock from `Need`), or run `/aux inventory on`. Added `/aux tooltip inventory on|off`,
-  `/aux clear inventory`, and a **Clear inventory** button with confirmation in **Options > AddOns
-  > auxForever**. (suggested by Kortan)
+  snapshots (bags, character bank and account bank once opened, active auction house listings, and
+  mailbox attachments once opened, per realm and faction). Starts completely off with zero active
+  event listeners until you turn on **Settings > Tooltip Lines > Inventory counts** (shows a
+  per-character `Owned` breakdown in item tooltips), flip **Count alts** on the Shopping List
+  (subtracts your bank, AH, mail, and other characters' stock from `Need`), or run `/aux inventory
+  on`. Added `/aux tooltip inventory on|off`, `/aux clear inventory`, and a **Clear inventory**
+  button with confirmation in **Options > AddOns > auxForever**. (suggested by Kortan and
+  deep_structure)
+
+### Auctions and Post improvements
+
+- **Auctions tab `Total` column:** Added a sortable **Total** column (`qty x price per item`) right
+  next to **Your price (per item)** on the Auctions tab so you no longer have to do mental math on
+  multi-unit listings or sales. (suggested by ThePurplePhoenixx)
+- **Post tab keeps your typed partial quantity:** Posting part of a stack (for example `1` out of
+  `20`) now keeps that number in the Quantity box (clamped to what is left in your bags) instead of
+  resetting back to Max after every post. Picking a new item or finishing the stack still starts at
+  Max as before. (suggested by user_xfnva6wai40ziruy)
+
+### Bug fixes
+
+- **Fixed SavedVariables splitting or disappearing across Forever subrealms and rulesets:** Forever
+  shares one auction house across backend subrealms within each region and ruleset, and
+  `GetRealmName()` now returns an empty string. Saved price history, Sniper data, favorites, post
+  prices, character settings, and alt inventory are now keyed by **Region and Ruleset** (such as
+  `US-Normal`, `US-PvP`, `US-RP`, `US-RPPvP`, `US-Hardcore`) with full Forever character surnames.
+  A safe one-time migration automatically merges your existing subrealm and blank-realm history
+  days together on login without mixing different rulesets. (reported by marcus4555)
+- **Fixed recipe tooltips showing the crafted item's price:** Hovering a recipe item (Plans,
+  Pattern, Schematic, Recipe, Formula) now shows `Value:`, `Vendor:`, `Today:`, and `Owned:` for
+  the **recipe item itself** instead of the crafted item it teaches. (reported by reebs071)
+- **Fixed distorted Blizzard UI window and UI skin / TSM conflicts:** Clicking **Blizzard UI** no
+  longer opens a warped or overlapping window or breaks UI skins (such as EllesmereUI) and TSM's
+  auction house tab. auxForever now keeps Blizzard's window at full scale and parks it off-screen
+  when hidden using panel hooks instead of shrinking it to 1% scale. (reported by
+  user_dukecs8kvla8mj40 and marstech1)
+- **Fixed Waylaid Crate: Apprentice Curiosities missing "Cheapest fill price":** Crate tooltip
+  parsing now strips Forever's named color tags (`|cnIQ1:`), stops early bag hovers before spell
+  text loads from hiding a crate's fill lines for the rest of the session, and falls back to
+  rendered tooltip lines if tooltip data omits the Use text. (reported by sarrathsilentstrider)
 
 ## 0.9.0.1 (2026-11-23)
 

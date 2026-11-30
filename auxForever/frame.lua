@@ -415,7 +415,7 @@ do
         -- 0.9 (FB-058, suggested by jebbush; Tyler): full stack by default, hold Shift for 1 item
         {'stack', 'Stack prices by default', 'Hold Shift for 1 item', 'Show Vendor, Value and Today prices for the whole stack by default, and hold Shift for 1 item. Off: show 1 item by default and hold Shift for the stack.'},
         -- 0.9.1 (FB-023, Kortan; Tyler 2026-11-22): per-character alt inventory lines, opt-in and off by default
-        {'inventory', 'Inventory counts', 'Per-character bags, bank, mail', 'Shows how many of an item each character on this realm and faction holds in bags, bank (once opened), and mail (once opened). Off by default.'},
+        {'inventory', 'Inventory counts', 'Per-character bags, bank, AH, mail', 'Shows how many of an item each character on this realm and faction holds in bags, bank (once opened), active AH listings, and mail (once opened). Off by default.'},
         {'money_icons', 'Coin icons', 'Gold, silver and copper coins', 'Show prices in tooltips with gold, silver and copper coins instead of text.'},
     }
 

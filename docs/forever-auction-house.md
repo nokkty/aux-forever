@@ -58,10 +58,24 @@ date and who saw it.
   contradictory answers). Settled by **E2**.
 - There are no realms in the usual sense: one house per ruleset and faction in each region (six in
   the US, six in Europe). **[Outside]** (AHledger summary). WOW4E_AH_Trader keeps its data per region
-  and per "connected realms reported by the client". Not checked.
-- aux keeps price history per realm name and faction (`docs/price-data.md`). If the faction houses
-  are separate, that is right; prices from a neutral house are mixed into the faction's history
-  today. **[Unknown]**, depends on E2.
+  and per "connected realms reported by the client". Earlier client builds exposed backend subrealm
+  names via `GetRealmName()` (e.g. `CAMWOW US1 Realm 1 PvE`, `CAMWOW US1 Realm 2 PvE`) under the
+  same region and ruleset (**[Outside]**, Blizzard forums, `r/wowaddons`, `FB-065`).
+- **Build `1.60.1.71037` (2026-11-20) blanks realm names/IDs for addons:** Blizzard's Forever UI
+  code (`Blizzard_FriendsFrame/Camelot/FriendsFrame.lua`, commit `734f065`) removed `GetRealmName()`
+  and `realmID ~= 0` checks in favor of `C_BattleNet.IsGameAccountOnSameRealm` and `hasRealmInfo`
+  **[Code]**. Addon authors report (`r/wowaddons`, `AltStable`, `TitanLayer`, 2026-11-20/21) that
+  since build `71037`, `GetRealmName()` and `GetNormalizedRealmName()` return `""` and `GetRealmID()`
+  returns `0` **[Outside]**, settled in game by **E12**.
+- **Ruleset and region APIs:** Forever's generated documentation includes
+  `C_GameRules.IsGameRuleActive(gameRule)` (`GameRulesDocumentation.lua`) and `Enum.GameRule` with
+  `HardcoreRuleset = 10`, `PvPRuleset = 213`, and `RPRuleset = 214` (`LuaEnum.lua`, branch `forever`),
+  alongside `GetCurrentRegionName()` / `GetCurrentRegion()` **[Code]**. Settled by **E12**.
+- aux currently keeps price history, saved post prices, searches, character settings, and alt
+  inventory keyed by `GetRealmName()` (`docs/price-data.md`, `auxForever/aux-addon.lua`). Switching
+  between backend subrealms or receiving `""` from `GetRealmName()` sends players to an empty
+  table (`FB-065`) and risks colliding different rulesets in the same region/faction. **[Code]** /
+  **[Outside]**; neutral vs faction houses remain **[Unknown]**, depends on E2.
 
 ## 2. Two kinds of goods
 
@@ -333,8 +347,13 @@ page once carried them as build id `ah-facts-1`.
   "Delivered in"; open the mailbox for the "Sale Pending" mail; note when the "Auction successful"
   mail arrives and screenshot it. Settles: the delay, the 5% cut, the deposit coming back.
 - **E2 Neutral house.** At a neutral auctioneer (Booty Bay, Gadgetzan or Everlook): search an item
-  you also see at your faction's house and compare; sell something cheap there and screenshot the
-  "Auction successful" mail. Settles: shared or separate listings, the 15% cut.
+  you also see at your faction's house and compare; check a deposit on the Post tab; sell something
+  cheap there and screenshot the "Auction successful" mail; and while the auction house is open, run
+  `/run print("NPC:", UnitName("npc"), "| Faction:", tostring(UnitFactionGroup("npc")), "| Zone:", GetRealZoneText(), "| Sub:", GetSubZoneText())`.
+  Settles: shared or separate listings, neutral deposit calculation, the 15% cut, and how aux can
+  detect a neutral auctioneer. (Checked 2026-11-23 **[Code]**: Forever's `C_AuctionHouse` has no
+  neutral/cut API, Classic's `GetAuctionHouseDepositRate` does not exist in `GlobalAPI.lua`, and
+  `Blizzard_AuctionHouseFrame.lua` reads the `"npc"` unit token on `OnShow`.)
 - **E3 Cancel.** Post something cheap, note the deposit, cancel it from Blizzard's Auctions tab and
   screenshot the dialog; note your gold before and after and when the item comes back by mail.
 - **E4 Expiry.** Post something cheap at a high price for the shortest duration; after it expires,
@@ -357,9 +376,12 @@ page once carried them as build id `ah-facts-1`.
 - **E9 `SendSellSearchQuery` for gear (2026-11-21, [Code] / partial [Seen]).** Blizzard's Sell
   window zeroes `itemLevel` and `itemSuffix` on a gear item key and calls
   `C_AuctionHouse.SendSellSearchQuery` (`Blizzard_AuctionHouseUtil.lua`,
-  `Blizzard_AuctionHouseItemSellFrame.lua`, passing `separateOwnerItems = false`), returning all
-  versions of that item ID in 1 request (read via `GetNumItemSearchResults` /
-  `GetItemSearchResultInfo`). On 2026-11-21 (0.9 build 2), running idle on item 4567 printed
+  `Blizzard_AuctionHouseItemSellFrame.lua`, passing `separateOwnerItems = false`; Blizzard's
+  Forever `AuctionHouseDocumentation.lua` also notes *"ItemKey should have its iLVL and suffix
+  cleared before calling"* **[Code]**), returning all versions of that item ID in 1 request (read
+  via `GetNumItemSearchResults` / `GetItemSearchResultInfo`). TSM 4.15.9 also uses
+  `SendSellSearchQuery(itemKey, {}, true)` for non-commodity gear when skipping browse queries
+  (**[Outside]**). On 2026-11-21 (0.9 build 2), running idle on item 4567 printed
   `E9 send: 4567 true` and `E9: 4567 0 true nil nil` (`HasSearchResults == true`, server answered
   with 0 results for item 4567). Whether it returns suffixed variants when listed remains
   **[Unknown]** until tested on a gear item ID that currently has suffixed auctions listed.
@@ -380,15 +402,36 @@ page once carried them as build id `ah-facts-1`.
   - **E11b (Streaming browse + live check):** Confirm whether calling `SendSearchQuery` for one item
     while `HasFullBrowseResults() == false` leaves the browse cursor intact for subsequent
     `RequestMoreBrowseResults()` calls or resets it.
+- **E12 Realm name, region, `C_GameRules` ruleset API, and character surnames (`FB-065`, settled
+  2026-11-25, `[Seen]`):**
+  Confirmed in game with two short `/run` lines (under WoW's 255-character chat limit):
+  - `GetRealmName()` returns a blank string (`""` / whitespace) on live Forever (`[Seen]`).
+  - `GetCurrentRegionName()` returns the region string (e.g. `"US"`), `GetCurrentRegion()` returns
+    the region number (`1`), and `GetCVar("Portal")` returns the portal string (`"US"`) (`[Seen]`).
+  - `C_GameRules.IsGameRuleActive` works on Forever with `Enum.GameRule.HardcoreRuleset`,
+    `Enum.GameRule.PvPRuleset`, and `Enum.GameRule.RPRuleset`, returning booleans (`[Seen]`).
+  - `select(2, UnitName("player"))` returns a non-nil surname on Forever, and
+    `Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR` is non-nil (whitespace
+    separator; chat displays two-word names separated by a space) (`[Seen]`).
+  - Still `[Unknown]`: whether `C_AuctionHouse` `owners` strings include the surname or only the
+    first name.
+- **E13 `C_EncodingUtil` CBOR / Deflate / Base64 on Forever (2026-11-24, [Code]; from
+  `docs/tsm-research-4.15.md`).** `EncodingUtilDocumentation.lua` on Forever (`Gethe/wow-ui-source`,
+  branch `forever`) documents `CompressString`, `DecompressString`, `EncodeBase64`, `DecodeBase64`,
+  `SerializeCBOR`, `DeserializeCBOR`, `SerializeJSON`, and `DeserializeJSON`, and TSM 4.15's
+  `LibBonusId/DataForever.lua` decodes Forever data with them (`[Outside]`). Confirm at runtime
+  (0 gold):
+  `/run local e=C_EncodingUtil local s=e and e.EncodeBase64(e.CompressString(e.SerializeCBOR({ok=true,n=42}))) local t=s and e.DeserializeCBOR(e.DecompressString(e.DecodeBase64(s))) print('E13:', type(e), s and #s, t and t.ok, t and t.n)`
 - **Note on Blizzard's invisible `AuctionHouseFrame:OnShow` ([Code], 2026-11-21):** when a player
   has Blizzard AH favorites, opening the AH triggers `C_AuctionHouse.SearchForFavorites(sorts)`
   (`Blizzard_AuctionHouseFrame.lua:398-400`), using a throttle slot and firing
   `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED` right at `AUCTION_HOUSE_SHOW`. Keep in mind for Auto Full
   Scan (FB-032) and initial searches.
-- Experiments E12 to E15 below are the Upgrades tab's (branch `search-upgrade-support`). E13 to E15
-  were E9 to E11 on that branch until 0.9 used those numbers for other experiments; renamed when 0.9.1
-  was merged into it (2026-11-23).
-- **E12 Item stats (Upgrades tab, `docs/upgrades.md`).** Results 2026-11-16 (Ben):
+- Experiments E14 to E17 below are the Upgrades tab's (branch `search-upgrade-support`). E15 to E17
+  were E9 to E11 on that branch until 0.9 used those numbers for other experiments, and all four
+  were shifted by two when 0.9.1 build 2 (`E12` FB-065, `E13` TSM research) was merged into it
+  (2026-11-30).
+- **E14 Item stats (Upgrades tab, `docs/upgrades.md`).** Results 2026-11-16 (Ben):
   - A hovered item's link with `C_Item.GetItemStats` (or `GetItemStats`) prints its stats **[Seen]**.
   - `C_TooltipInfo.GetItemKey` is blocked: run from chat, the game showed "*** ForceTaint_Strong ***
     has been blocked from an action only available to the Blizzard UI" **[Seen]**. Addon code is
@@ -401,13 +444,13 @@ page once carried them as build id `ah-facts-1`.
     key's stats from `SetItemKey` are the plain item's. Whether the tooltip itself shows the
     ending's stat lines **[Unknown]**. A real auction's link (an item search result's `itemLink`)
     carries the ending (see "A gear link's ending" above, **[Seen]**); that its `GetItemStats`
-    includes the ending's stats is **[Inference]** from E14's Brutal War Axe of the Sorcerer, to be
+    includes the ending's stats is **[Inference]** from E16's Brutal War Axe of the Sorcerer, to be
     confirmed by `TESTING.md` step 22.
-- **E13 Talents.** Result 2026-11-16 (Ben): the command printed "Shaman SHAMAN 7" and no talent tree
+- **E15 Talents.** Result 2026-11-16 (Ben): the command printed "Shaman SHAMAN 7" and no talent tree
   lines, so `GetNumTalentTabs` gave 0 or is missing on Forever **[Seen]**. Whether another function
   (`GetSpecialization`) answers **[Unknown]**; the Upgrades tab can do without it (the player picks
   the spec once, saved per character).
-- **E14 Stat names.** Result 2026-11-16 (Ben), first part: the stat names the game knows, the
+- **E16 Stat names.** Result 2026-11-16 (Ben), first part: the stat names the game knows, the
   global strings `ITEM_MOD_*_SHORT`, printed in game **[Seen]**. Forever's client has the modern
   list, Retail's stats included (Versatility, Mastery, Leech), and more than one name for several
   stats: Hit, Hit (Melee), Hit (Spell), Hit (Ranged); Critical Strike with the same three; Spell
@@ -420,7 +463,7 @@ page once carried them as build id `ah-facts-1`.
   under one name only (not also `SPELL_DAMAGE_DONE`), weapon DPS as a decimal, and a random
   ending's stats (the Sorcerer's) included. Still open **[Unknown]**: the names an item with Hit,
   Crit or MP5 uses, so such a stat is not counted twice.
-- **E15 A Full scan's links and endings (Upgrades tab).** Since 2026-11-17 a Full scan saves the
+- **E17 A Full scan's links and endings (Upgrades tab).** Since 2026-11-17 a Full scan saves the
   stats of each ending from its listings' links (`GetReplicateItemLink`), filed by the item level
   `GetItemInfo` gives for the link; the Upgrades tab looks them up by the item level of the auction
   house item key. Two things not yet seen **[Unknown]**: that a Full scan link carries the

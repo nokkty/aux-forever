@@ -129,16 +129,24 @@ local api = function(t, namespace)
 end
 G.C_AuctionHouse = api({GetTimeLeftBandInfo=function(b) return 0, ({1800,7200,43200,86400})[b+1] end, IsThrottledMessageSystemReady=function() return true end, SupportsCopperValues=function() return true end, GetBrowseResults=function() return {} end}, 'C_AuctionHouse')
 -- enums hold the game's own values; one the game does not have is an error
+-- Enum.GameRule is defined in C++ on Forever (not in Blizzard_APIDocumentationGenerated), confirmed
+-- Seen in Experiment E12 (2026-11-25) with values from Ketho/BlizzardInterfaceResources LuaEnum.lua.
+local EXTRA_ENUMS = {
+  GameRule = {HardcoreRuleset = 10, PvPRuleset = 213, RPRuleset = 214},
+}
 G.Enum = setmetatable({}, {__index=function(t, k)
-  local real = FOREVER.enums[k]
+  local real = FOREVER.enums[k] or EXTRA_ENUMS[k]
   if not real then error('Enum.' .. tostring(k) .. ' is not in tests/forever_api.lua: run tests/tools/make_forever_api.lua again (or it is not an Enum of Forever)', 2) end
   local e = setmetatable({}, {__index=function(_, m) error('Enum.' .. k .. '.' .. tostring(m) .. ' is not a member on Forever (tests/forever_api.lua)', 2) end})
   for member, value in pairs(real) do rawset(e, member, value) end
   rawset(t, k, e)
   return e
 end})
-for _, n in ipairs{'C_Item','C_Container','C_CurrencyInfo','C_Sound','C_AddOns','C_MerchantFrame','C_PlayerInfo'} do G[n] = api(nil, n) end
+for _, n in ipairs{'C_Item','C_Container','C_CurrencyInfo','C_Sound','C_AddOns','C_MerchantFrame','C_PlayerInfo','C_GameRules','C_CVar'} do G[n] = api(nil, n) end
+G.C_GameRules.IsGameRuleActive = function() return false end
+G.C_CVar.GetCVar = function(name) if name == 'Portal' then return 'US' end end
 for _, n in ipairs{'TooltipDataProcessor','ItemLocation','ChatFrameUtil'} do G[n] = api() end
+G.Constants = {CharacterNameSeparatorConsts = {CHARACTERNAME_SURNAME_SEPARATOR = ' '}}
 local tooltip_post_calls = {}
 G.TooltipDataProcessor.AddTooltipPostCall = function(kind, fn) tooltip_post_calls[kind] = fn end
 G.C_Container.GetContainerNumSlots = function() return 0 end
@@ -147,7 +155,8 @@ G.ITEM_QUALITY_COLORS = setmetatable({}, {__index=function() return {r=1,g=1,b=1
 -- Forever's real category tree (Weapons, One-Handed, Daggers, ...), made from Blizzard's code by
 -- tests/tools/make_forever_categories.lua. An empty list here hid FB-010 (slots under weapons).
 G.AuctionCategories = dofile((arg and arg[0] or ''):gsub('[^/\\]*$', '') .. 'forever_categories.lua')
-G.GetRealmName = function() return 'R' end; G.UnitName = function() return 'P' end; G.UnitFactionGroup = function() return 'Horde' end; G.UnitGUID = function() return 'g' end; G.UnitLevel = function() return 60 end; G.UnitClass = function() return 'Shaman', 'SHAMAN', 7 end; G.GetInventoryItemLink = function() end
+G.GetRealmName = function() return '' end; G.GetCurrentRegionName = function() return 'US' end; G.GetCurrentRegion = function() return 1 end
+G.UnitName = function() return 'P' end; G.UnitFactionGroup = function() return 'Horde' end; G.UnitGUID = function() return 'g' end; G.UnitLevel = function() return 60 end; G.UnitClass = function() return 'Shaman', 'SHAMAN', 7 end; G.GetInventoryItemLink = function() end
 G.GetMoney = function() return 100000 end; G.GetItemInfo = function() end
 local clock = 0; G.GetTime = function() return clock end; G.time = os.time; G.date = os.date
 G.strmatch = string.match; G.strfind = string.find; G.strsub = string.sub; G.strlower = string.lower; G.strupper=string.upper; G.strlen=string.len; G.format=string.format; G.gsub=string.gsub; G.tinsert=table.insert; G.tremove=table.remove; G.sort=table.sort; G.floor=math.floor; G.ceil=math.ceil; G.max=math.max; G.min=math.min; G.abs=math.abs; G.mod=math.fmod; G.sin=math.sin
@@ -1432,18 +1441,27 @@ try('blizzard ui button', function()
   check('button lit while shown', lit == true)
   a.blizzard_button.__scripts.OnClick(a.blizzard_button)
   check('second click hides it', not a.blizzard_frame_shown() and lit == false)
-  -- the game laid the window out while it was shrunk: 100 times too far, off screen
-  local placed
-  rawset(AuctionHouseFrame, 'GetPoint', function() return 'TOPLEFT', UIParent, 'TOPLEFT', 1600, -11600 end)
-  rawset(AuctionHouseFrame, 'SetPoint', function(self, p, r, rp, x, y) placed = {x, y} end)
-  a.blizzard_button.__scripts.OnClick(a.blizzard_button)
-  check('an off screen window comes back where the layout meant it', placed and placed[1] == 16 and placed[2] == -116)
+  -- 0.9.1 (FB-073): hiding parks AuctionHouseFrame off-screen at full scale (never 1% scale) and
+  -- showing restores its saved anchor cleanly.
+  local placed, scaled, cur_pt = nil, nil, {'TOPLEFT', UIParent, 'TOPLEFT', 16, -116}
+  rawset(AuctionHouseFrame, 'SetScale', function(self, s) scaled = s end)
+  rawset(AuctionHouseFrame, 'GetNumPoints', function() return 1 end)
+  rawset(AuctionHouseFrame, 'GetPoint', function() return unpack(cur_pt) end)
+  rawset(AuctionHouseFrame, 'SetPoint', function(self, p, r, rp, x, y) cur_pt = {p, r, rp, x, y}; placed = {x, y} end)
+  a.set_blizzard_frame_shown(false)
+  check('FB-073: hiding parks AuctionHouseFrame off-screen without changing scale',
+    scaled == nil and placed and placed[1] <= -10000 and not a.blizzard_frame_shown())
   placed = nil
-  rawset(AuctionHouseFrame, 'GetPoint', function() return 'TOPLEFT', UIParent, 'TOPLEFT', 16, -2 end)
-  a.blizzard_button.__scripts.OnClick(a.blizzard_button)
-  a.blizzard_button.__scripts.OnClick(a.blizzard_button)
-  check('a window in place is left alone', placed == nil)
-  a.blizzard_button.__scripts.OnClick(a.blizzard_button)
+  a.set_blizzard_frame_shown(true)
+  check('FB-073: showing restores saved anchor without changing scale',
+    scaled == nil and placed and placed[1] == 16 and placed[2] == -116 and a.blizzard_frame_shown())
+  -- legacy vertical fallback still rescues a far-off-screen Y coordinate
+  cur_pt = {'TOPLEFT', UIParent, 'TOPLEFT', 1600, -11600}
+  placed = nil
+  a.fix_blizzard_frame_position()
+  check('an off screen vertical window comes back where the layout meant it', placed and placed[1] == 16 and placed[2] == -116)
+  a.set_blizzard_frame_shown(false)
+  rawset(AuctionHouseFrame, 'SetScale', nil); rawset(AuctionHouseFrame, 'GetNumPoints', nil)
   rawset(AuctionHouseFrame, 'GetPoint', nil); rawset(AuctionHouseFrame, 'SetPoint', nil)
   rawset(AuctionHouseFrame, 'Raise', nil); rawset(AuctionHouseFrame, 'HookScript', nil)
   rawset(a.blizzard_button, 'SetBackdropBorderColor', nil)
@@ -3240,7 +3258,7 @@ try('upgrades: a Full scan saves the stats of every ending', function()
   set(C_Item, 'GetItemStats', function(link)
     reads = reads + 1
     if link:find('of the Bear', 1, true) then return {ITEM_MOD_STRENGTH_SHORT = 5} end
-    -- E15: the game gives nothing for some links at first (not loaded yet)
+    -- E17: the game gives nothing for some links at first (not loaded yet)
     if link:find('of the Owl', 1, true) then owl_reads = owl_reads + 1; if owl_reads <= 2 then return nil end end
     if link:find('of Never', 1, true) then never_reads = never_reads + 1; return nil end
     if link:find('Peacebloom', 1, true) then return {} end
@@ -6287,7 +6305,7 @@ end)
 
 -- Upgrades tab (docs/upgrades.md): item stats by GetItemStats, scores by stat weights, and what an
 -- item would replace. Stats of an auction house row come through aux's hidden tooltip (SetItemKey,
--- then its link); C_TooltipInfo.GetItemKey is blocked for addons in game (E12) and never called.
+-- then its link); C_TooltipInfo.GetItemKey is blocked for addons in game (E14) and never called.
 try('upgrades: stats, scores and the worn item', function()
   local stats = loadstring("select(2, ...) 'aux.test.upgrades'; return require")('auxForever', addon) 'aux.core.stats'
   local saved = {}
@@ -6401,7 +6419,7 @@ try('upgrades: stat priorities and ranked weights', function()
   local tank = weights.weights(weights.spec('WARRIOR', 'protection_survival'))
   check('weights: avoidance counts dodge, parry and block', tank.ITEM_MOD_DODGE_RATING_SHORT == 2 and tank.ITEM_MOD_PARRY_RATING_SHORT == 2 and tank.ITEM_MOD_BLOCK_RATING_SHORT == 2)
   check('weights: an unknown spec id', weights.spec('SHAMAN', 'tank') == nil)
-  -- Forever's names (E14, seen in game): Hit (Spell), Spell Damage, Mana Per 5 Sec. count too
+  -- Forever's names (E16, seen in game): Hit (Spell), Spell Damage, Mana Per 5 Sec. count too
   local shadow = weights.weights(weights.spec('PRIEST', 'shadow'))
   check('weights: Forever\'s other names count', shadow.ITEM_MOD_HIT_SPELL_RATING_SHORT == 5 and shadow.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT == 4 and shadow.ITEM_MOD_SPELL_PENETRATION_SHORT == 2)
   check('weights: and MP5 under both names', weights.weights(weights.spec('PRIEST', 'holy')).ITEM_MOD_POWER_REGEN0_SHORT == 4)
@@ -6463,7 +6481,7 @@ try('upgrades tab: search, score and list upgrades', function()
   rawset(AuxTooltip, 'SetItemKey', function(_, id) shown_key = id end)
   rawset(AuxTooltip, 'GetItem', function() return 'x', link_of[shown_key] end)
 
-  -- the game's stat labels (global strings, seen in game E14)
+  -- the game's stat labels (global strings, seen in game E16)
   local labels = {ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 'damage per second', ITEM_MOD_STRENGTH_SHORT = 'Strength', ITEM_MOD_STAMINA_SHORT = 'Stamina'}
   for k, v in pairs(labels) do rawset(G, k, v) end
   local params
@@ -9041,6 +9059,418 @@ try('0.9.0.1 FB-067: multisell bag count, >5s batch timer, two-slot commodity, a
   scan.abort()
   post.selected_item = nil
   for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+end)
+
+-- 0.9.1 build 2 (FB-065, marcus4555; E12 Seen 2026-11-25): parent realm/ruleset keying,
+-- Forever character surnames, and safe one-time SavedVariables migration across subrealms.
+try('0.9.1 FB-065: Region-Ruleset realm key, Forever surnames, and SavedVariables migration', function()
+  local a = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local saved = {}
+  local function set(t, k, v) saved[#saved + 1] = {t, k, rawget(t, k)}; rawset(t, k, v) end
+
+  -- 1. realm_key() resolves Region-Ruleset from GetCurrentRegionName/Portal + C_GameRules even when GetRealmName() is ""
+  set(G, 'GetRealmName', function() return '' end)
+  set(G, 'GetCurrentRegionName', function() return 'US' end)
+  local active_rules = {}
+  set(G.C_GameRules, 'IsGameRuleActive', function(rule) return active_rules[rule] == true end)
+  check('FB-065: default US Normal key', a.realm_key() == 'US-Normal')
+  active_rules = {[Enum.GameRule.PvPRuleset] = true}
+  check('FB-065: US PvP key', a.realm_key() == 'US-PvP')
+  active_rules = {[Enum.GameRule.RPRuleset] = true}
+  check('FB-065: US RP key', a.realm_key() == 'US-RP')
+  active_rules = {[Enum.GameRule.RPRuleset] = true, [Enum.GameRule.PvPRuleset] = true}
+  check('FB-065: US RPPvP key', a.realm_key() == 'US-RPPvP')
+  active_rules = {[Enum.GameRule.HardcoreRuleset] = true}
+  check('FB-065: US Hardcore key', a.realm_key() == 'US-Hardcore')
+  -- Portal fallback when GetCurrentRegionName() is empty
+  set(G, 'GetCurrentRegionName', function() return '' end)
+  set(G.C_CVar, 'GetCVar', function(name) if name == 'Portal' then return 'eu' end end)
+  active_rules = {[Enum.GameRule.PvPRuleset] = true}
+  check('FB-065: falls back to C_CVar Portal when GetCurrentRegionName is blank', a.realm_key() == 'EU-PvP')
+
+  -- 2. player_name() joins Forever first + surname with CHARACTERNAME_SURNAME_SEPARATOR
+  set(G, 'UnitName', function() return 'Alder', 'Stone' end)
+  local full, first = a.player_name()
+  check('FB-065: player_name joins surname with separator', full == 'Alder Stone' and first == 'Alder')
+  set(G, 'UnitName', function() return 'Alder', nil end)
+  local full2, first2 = a.player_name()
+  check('FB-065: player_name without surname returns plain name', full2 == 'Alder' and first2 == 'Alder')
+
+  -- 3. One-time safe migration merges subrealms + blank key into US-Normal without touching PvP or EU
+  local sv = {
+    realm = {
+      ['CAMWOW US1 Realm 1 PvE'] = {
+        characters = {Alder = 1700000100},
+        favorite_searches = {{prettified = 'linen cloth/exact', auto_buy = false}},
+        recent_searches = {{prettified = 'copper ore'}},
+      },
+      [''] = {
+        characters = {Alder = 1700000500, Bankalt = 1700000400},
+        favorite_searches = {{prettified = 'linen cloth/exact'}, {prettified = 'silk cloth'}},
+        recent_searches = {{prettified = 'copper ore'}, {prettified = 'peacebloom'}},
+      },
+      ['CAMWOW US1 Realm 1 PvP'] = {
+        characters = {Pvpchar = 1700000200},
+        favorite_searches = {{prettified = 'swiftthistle'}},
+        recent_searches = {},
+      },
+      ['US-PvP'] = {
+        characters = {CanonPvp = 1700000300},
+        favorite_searches = {},
+        recent_searches = {},
+      },
+    },
+    faction = {
+      ['CAMWOW US1 Realm 1 PvE|Horde'] = {
+        history_version = 3,
+        price_keys_since = 20400,
+        history = {
+          ['2589:0'] = '20410#480#490#120#20409@495@90;20408@500@110',
+          ['2770:0'] = '20409#300#310#50#20408@305@40',
+        },
+        post = {['2589:0'] = '2#0#500#0'},
+        inventory = {chars = {Alder = {bags = {[2589] = 10}, bank = {}, mail = {}}}, account_bank = {[2589] = 20}},
+      },
+      ['|Horde'] = {
+        history_version = 3,
+        price_keys_since = 20411,
+        history = {
+          ['2589:0'] = '20412#500#520#100#20411@510@80',
+        },
+        post = {['2770:0'] = '2#0#350#0'},
+        inventory = {chars = {}, account_bank = {}},
+      },
+      ['CAMWOW US1 Realm 1 PvP|Horde'] = {
+        history_version = 3,
+        history = {['2589:0'] = '20412#999#999#10#'},
+        post = {},
+      },
+      ['EU-Normal|Horde'] = {
+        history_version = 3,
+        history = {['2589:0'] = '20412#777#777#10#'},
+        post = {},
+      },
+    },
+    character = {
+      ['CAMWOW US1 Realm 1 PvE|Alder'] = {
+        tooltip = {value = true, daily = true, inventory = false},
+        upgrades = {
+          spec = 'elemental',
+          slot = 3,
+          extra = 1,
+          weights = {
+            elemental = {hit = 8},
+            restoration = {spirit = 7},
+          },
+        },
+        bid_auction_ids = {101, 102},
+      },
+      ['|Alder'] = {
+        tooltip = {value = true, daily = false, inventory = true},
+        upgrades = {
+          spec = 'enhancement',
+          slot = 15,
+          extra = 2,
+          weights = {
+            enhancement = {hit = 9},
+            elemental = {crit = 6},
+          },
+        },
+        bid_auction_ids = {102, 103},
+      },
+      ['CAMWOW US1 Realm 1 PvP|Alder'] = {
+        tooltip = {value = false},
+        upgrades = {spec = 'restoration', slot = 11, weights = {restoration = {intellect = 5}}},
+        bid_auction_ids = {999},
+      },
+    },
+  }
+  local did = a.migrate_saved_data(sv, 'US-Normal', 'Horde', 'Alder Stone', 'Alder')
+  check('FB-065 migrate: reports migration ran', did == true)
+  check('FB-065 migrate: merges favorites uniquely and removes consumed realm keys',
+    sv.realm['US-Normal'] and #sv.realm['US-Normal'].favorite_searches == 2
+    and sv.realm['US-Normal'].characters.Alder == 1700000500
+    and sv.realm['CAMWOW US1 Realm 1 PvE'] == nil and sv.realm[''] == nil)
+  check('FB-065 migrate: leaves PvP and canonical US-PvP realm keys untouched',
+    sv.realm['CAMWOW US1 Realm 1 PvP'] ~= nil and sv.realm['US-PvP'] ~= nil)
+  local merged_linen = sv.faction['US-Normal|Horde'] and sv.faction['US-Normal|Horde'].history['2589:0']
+  check('FB-065 migrate: combines daily history points across subrealms + blank key',
+    merged_linen == '20412#500#520#100#20411@510@80;20410@490@120;20409@495@90;20408@500@110')
+  check('FB-065 migrate: preserves non-colliding items, post prices, earliest price_keys_since, and removes old faction keys',
+    sv.faction['US-Normal|Horde'].history['2770:0'] == '20409#300#310#50#20408@305@40'
+    and sv.faction['US-Normal|Horde'].post['2589:0'] == '2#0#500#0'
+    and sv.faction['US-Normal|Horde'].post['2770:0'] == '2#0#350#0'
+    and sv.faction['US-Normal|Horde'].price_keys_since == 20400
+    and sv.faction['CAMWOW US1 Realm 1 PvE|Horde'] == nil and sv.faction['|Horde'] == nil)
+  check('FB-065 migrate: upgrades first-name-only inventory char entry to full Forever surname',
+    sv.faction['US-Normal|Horde'].inventory.chars['Alder Stone'] ~= nil
+    and sv.faction['US-Normal|Horde'].inventory.chars['Alder'] == nil)
+  check('FB-065 migrate: does NOT touch PvP or EU faction tables',
+    sv.faction['CAMWOW US1 Realm 1 PvP|Horde'] ~= nil and sv.faction['EU-Normal|Horde'] ~= nil)
+  check('FB-065 migrate: migrates character tooltip prefs (latest blank key wins) and merges bid IDs into surname key',
+    sv.character['US-Normal|Alder Stone']
+    and sv.character['US-Normal|Alder Stone'].tooltip.inventory == true
+    and sv.character['US-Normal|Alder Stone'].tooltip.daily == false
+    and #sv.character['US-Normal|Alder Stone'].bid_auction_ids == 3
+    and sv.character['CAMWOW US1 Realm 1 PvE|Alder'] == nil and sv.character['|Alder'] == nil
+    and sv.character['CAMWOW US1 Realm 1 PvP|Alder'] ~= nil)
+  local up_migrated = sv.character['US-Normal|Alder Stone'].upgrades
+  check('FB-065 migrate: preserves Upgrades spec/slot/extra (latest blank key wins) and spec weight overrides',
+    up_migrated and up_migrated.spec == 'enhancement' and up_migrated.slot == 15 and up_migrated.extra == 2
+    and up_migrated.weights and up_migrated.weights.enhancement and up_migrated.weights.enhancement.hit == 9
+    and up_migrated.weights.elemental and up_migrated.weights.elemental.crit == 6 and up_migrated.weights.elemental.hit == nil
+    and up_migrated.weights.restoration and up_migrated.weights.restoration.spirit == 7
+    and sv.character['CAMWOW US1 Realm 1 PvP|Alder'].upgrades.spec == 'restoration')
+  -- Existing non-empty Upgrades settings on canonical key are never overwritten
+  local sv_existing = {
+    character = {
+      ['|Alder'] = {upgrades = {spec = 'enhancement', slot = 15, weights = {enhancement = {hit = 9}}}},
+      ['US-Normal|Alder Stone'] = {upgrades = {spec = 'restoration', slot = 1, weights = {restoration = {spirit = 8}}}},
+    },
+  }
+  a.migrate_saved_data(sv_existing, 'US-Normal', 'Horde', 'Alder Stone', 'Alder')
+  check('FB-065 migrate: keeps existing canonical Upgrades choices intact',
+    sv_existing.character['US-Normal|Alder Stone'].upgrades.spec == 'restoration'
+    and sv_existing.character['US-Normal|Alder Stone'].upgrades.slot == 1
+    and sv_existing.character['US-Normal|Alder Stone'].upgrades.weights.restoration.spirit == 8
+    and sv_existing.character['US-Normal|Alder Stone'].upgrades.weights.enhancement == nil
+    and sv_existing.character['|Alder'] == nil)
+
+  for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+end)
+
+-- 0.9.1 build 2 (FB-076, reebs071): recipe tooltips on Forever put the recipe ID in data.id and
+-- the nested crafted item in data.hyperlink. auxForever must price the recipe, not the crafted item.
+try('0.9.1 FB-076: recipe tooltip resolves recipe item instead of crafted item', function()
+  local tip_mod = loadstring("select(2, ...) 'aux.core.tooltip'; return _M")('auxForever', addon)
+  local history = loadstring("select(2, ...) 'aux.core.history'; return _M")('auxForever', addon)
+  local saved = {}
+  local function set(t, k, v) saved[#saved + 1] = {t, k, rawget(t, k)}; rawset(t, k, v) end
+
+  local recipe_id, crafted_id = 3609, 2857
+  local recipe_link = '|cff1eff00|Hitem:3609::::::::1::::::::|h[Plans: Copper Chain Vest]|h|r'
+  local crafted_link = '|cffffffff|Hitem:2857::::::::1::::::::|h[Copper Chain Vest]|h|r'
+  local suffix_link = '|cff1eff00|Hitem:14131::::::::24:1487::1:1:14320:::::|h[Ritual Belt of Arcane Protection]|h|r'
+
+  -- 1. Bag recipe: data.guid resolves recipe while data.hyperlink points to crafted item
+  set(G.C_Item, 'GetItemLinkByGUID', function(guid)
+    if guid == 'Item-recipe-guid' then return recipe_link end
+  end)
+  local bag_tip = new_frame('BagRecipeTip')
+  rawset(bag_tip, 'GetItem', function() return 'Copper Chain Vest', crafted_link end)
+  local got_bag = tip_mod.tooltip_link(bag_tip, {id = recipe_id, guid = 'Item-recipe-guid', hyperlink = crafted_link})
+  check('FB-076 bag recipe: prefers data.guid matching data.id over nested crafted data.hyperlink',
+    got_bag == recipe_link)
+
+  -- 2. AH / vendor / chat recipe (no data.guid): data.hyperlink and GetItem both return crafted item
+  set(G, 'GetItemInfo', function(q)
+    if q == recipe_id or (type(q) == 'string' and q:find('item:3609', 1, true)) then
+      return 'Plans: Copper Chain Vest', recipe_link, 2, 10, 1, 'Recipe', 'Blacksmithing', 1, '', 1, 250
+    elseif q == crafted_id or (type(q) == 'string' and q:find('item:2857', 1, true)) then
+      return 'Copper Chain Vest', crafted_link, 1, 10, 1, 'Armor', 'Mail', 1, 'INVTYPE_CHEST', 1, 80
+    end
+  end)
+  local ah_tip = new_frame('AHRecipeTip')
+  rawset(ah_tip, 'GetItem', function() return 'Copper Chain Vest', crafted_link end)
+  local got_ah = tip_mod.tooltip_link(ah_tip, {id = recipe_id, hyperlink = crafted_link})
+  check('FB-076 AH recipe: rejects crafted hyperlink when data.id differs and resolves recipe link',
+    got_ah == recipe_link)
+
+  -- 3. Full post-call test: tooltip prints recipe Value (45s -> 45) and Vendor (2s 50c -> 2.50), NOT crafted item (3 / 0.80)
+  set(G, 'ITEM_BIND_ON_PICKUP', 'Binds when picked up')
+  set(G, 'ITEM_BIND_QUEST', 'Quest Item')
+  set(G, 'ITEM_SOULBOUND', 'Soulbound')
+  history.record_view('3609:0', {4500, 2})
+  history.record_view('2857:0', {300, 5})
+  local lines = {}
+  local real_add = rawget(GameTooltip, 'AddLine')
+  local real_get = rawget(GameTooltip, 'GetItem')
+  rawset(GameTooltip, 'AddLine', function(self, text) lines[#lines + 1] = tostring(text) end)
+  rawset(GameTooltip, 'GetItem', function() return 'Copper Chain Vest', crafted_link end)
+  tooltip_post_calls[Enum.TooltipDataType.Item](GameTooltip, {id = recipe_id, hyperlink = crafted_link, lines = {}})
+  rawset(GameTooltip, 'AddLine', real_add)
+  rawset(GameTooltip, 'GetItem', real_get)
+  local joined = table.concat(lines, '\n'):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')
+  check('FB-076 live post-call: shows recipe Value (45s -> 45) and Vendor (2s 50c -> 2.50), not crafted item (3 / 0.80)',
+    joined:find('Value: 45', 1, true) ~= nil and joined:find('Vendor: 2.50', 1, true) ~= nil
+    and joined:find('Value: 3', 1, true) == nil and joined:find('Vendor: 0.80', 1, true) == nil)
+
+  -- 4. Random-suffix gear whose data.id matches keeps its full hyperlink intact
+  local got_gear = tip_mod.tooltip_link(ah_tip, {id = 14131, hyperlink = suffix_link})
+  check('FB-076 normal suffixed gear: preserves full hyperlink when item ID matches data.id',
+    got_gear == suffix_link)
+
+  -- 5. Secret data.id returns nil safely (FB-056)
+  set(G, 'issecretvalue', function(v) return v == 'SECRET' end)
+  check('FB-076 secret data.id returns nil without error',
+    tip_mod.tooltip_link(ah_tip, {id = 'SECRET', hyperlink = recipe_link}) == nil)
+
+  for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+end)
+
+-- 0.9.1 build 2 (FB-073, user_dukecs8kvla8mj40 & marstech1): panel/SetPoint re-parking without OnUpdate
+try('0.9.1 FB-073: Blizzard UI re-parks on panel layout at full scale without OnUpdate', function()
+  local a = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local saved = {}
+  local function set(t, k, v) saved[#saved + 1] = {t, k, rawget(t, k)}; rawset(t, k, v) end
+
+  local scale_calls = 0
+  local cur_pt = {'TOPLEFT', UIParent, 'TOPLEFT', 24, -104}
+  set(AuctionHouseFrame, 'SetScale', function() scale_calls = scale_calls + 1 end)
+  set(AuctionHouseFrame, 'GetNumPoints', function() return 1 end)
+  set(AuctionHouseFrame, 'GetPoint', function() return unpack(cur_pt) end)
+  set(AuctionHouseFrame, 'SetPoint', function(self, p, r, rp, x, y) cur_pt = {p, r, rp, x, y} end)
+
+  a.set_blizzard_frame_shown(false)
+  check('FB-073: parks off-screen at x <= -10000 and never calls SetScale', cur_pt[4] <= -10000 and scale_calls == 0)
+  -- Simulate Blizzard moving AuctionHouseFrame back on-screen during a side panel update
+  cur_pt = {'TOPLEFT', UIParent, 'TOPLEFT', 40, -110}
+  a.park_blizzard_frame()
+  check('FB-073: re-parks off-screen after layout move while hidden', cur_pt[4] <= -10000 and scale_calls == 0)
+  -- Clicking Blizzard UI restores the latest layout position (40, -110) cleanly
+  a.set_blizzard_frame_shown(true)
+  check('FB-073: restores latest layout position (40, -110) on show at full scale',
+    cur_pt[4] == 40 and cur_pt[5] == -110 and scale_calls == 0)
+  a.set_blizzard_frame_shown(false)
+  check('FB-073: AuctionHouseFrame has no OnUpdate script added', AuctionHouseFrame.__scripts.OnUpdate == nil)
+
+  for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+end)
+
+-- 0.9.1 build 2 (FB-072, sarrathsilentstrider): Waylaid Crate named color tags (|cnIQ1:),
+-- never locking a Waylaid Crate to false on early bag hovers, and rendered-line fallback.
+try('0.9.1 FB-072: Waylaid Crate named color tags, late spell load, and rendered line fallback', function()
+  local search = loadstring("select(2, ...) 'aux.tabs.search'; return _M")('auxForever', addon)
+  local saved = {}
+  local function set(t, k, v) saved[#saved + 1] = {t, k, rawget(t, k)}; rawset(t, k, v) end
+
+  -- 1. Named color tags like |cnIQ1: (Apprentice Curiosities) parse cleanly
+  local raw_apprentice = {
+    'Waylaid Crate: Apprentice Curiosities',
+    'Use: Fill the crate with any bundle from the following list:|cnIQ1:\n- 20 Strange Dust\n- 4 Greater Magic Essence\n- 6 Small Glimmering Shard\n- 2 Large Glimmering Shard|r',
+  }
+  local b1 = search.crate_bundles_from_text(raw_apprentice)
+  check('FB-072: strips |cnIQ1: wrapper and parses all 4 Apprentice Curiosities bundles',
+    b1 and #b1 == 4 and b1[1].name == 'Strange Dust' and b1[1].count == 20 and b1[4].name == 'Large Glimmering Shard' and b1[4].count == 2)
+
+  local per_row_colored = {
+    'Waylaid Crate: Apprentice Curiosities',
+    'Use: Fill the crate with any bundle from the following list:',
+    '|cnIQ1:- 20 Strange Dust|r',
+    '|cnIQ1:- 4 Greater Magic Essence|r',
+  }
+  local b2 = search.crate_bundles_from_text(per_row_colored)
+  check('FB-072: strips |cnIQ1: prefix on individual bullet rows',
+    b2 and #b2 == 2 and b2[1].name == 'Strange Dust' and b2[2].name == 'Greater Magic Essence')
+
+  -- 2. Repeated early bag hovers (even with GetItemSpell returning nil) never lock a Waylaid Crate to false
+  local crate_id = 248685
+  set(G, 'GetItemInfo', function(q)
+    if q == crate_id or (type(q) == 'string' and q:find('item:248685', 1, true)) then
+      return 'Waylaid Crate: Apprentice Curiosities', '|cff1eff00|Hitem:248685::::::0:0|h[Waylaid Crate: Apprentice Curiosities]|h|r', 2, 10, 1, 'Miscellaneous', 'Junk', 1, '', 1, 0
+    end
+  end)
+  set(G.C_Item, 'GetItemSpell', function() return nil, nil end)
+  check('FB-072: early bag hover 1 returns nil without locking out',
+    search.crate_bundles(crate_id, {'Waylaid Crate: Apprentice Curiosities', 'Requires Level 10'}) == nil)
+  check('FB-072: early bag hover 2 returns nil without locking out',
+    search.crate_bundles(crate_id, {'Waylaid Crate: Apprentice Curiosities', 'Requires Level 10'}) == nil)
+  check('FB-072: early bag hover 3 returns nil without locking out',
+    search.crate_bundles(crate_id, {'Waylaid Crate: Apprentice Curiosities', 'Requires Level 10'}) == nil)
+  local loaded = search.crate_bundles(crate_id, raw_apprentice)
+  check('FB-072: once Use text arrives, crate bundles are detected and cached',
+    loaded and #loaded == 4 and search.crate_bundles(crate_id) == loaded)
+
+  -- 3. tooltip_texts falls back to rendered TextLeft lines even when data.lines is present but omits Use text
+  local tip = new_frame('CrateFallbackTip')
+  rawset(tip, 'GetName', function() return 'CrateFallbackTip' end)
+  rawset(tip, 'NumLines', function() return 2 end)
+  G.CrateFallbackTipTextLeft1 = {GetText = function() return 'Waylaid Crate: Apprentice Curiosities' end}
+  G.CrateFallbackTipTextLeft2 = {GetText = function() return raw_apprentice[2] end}
+  local merged_texts = search.tooltip_texts(tip, {lines = {{leftText = 'Waylaid Crate: Apprentice Curiosities'}}})
+  local b3 = search.crate_bundles_from_text(merged_texts)
+  check('FB-072: tooltip_texts appends rendered lines omitted by data.lines', b3 and #b3 == 4)
+  G.CrateFallbackTipTextLeft1, G.CrateFallbackTipTextLeft2 = nil, nil
+
+  for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+end)
+
+-- 0.9.1 build 2: Alt Inventory tracks active AH listings (bags, bank, AH, mail) on OWNED_AUCTIONS_UPDATED
+try('0.9.1 Alt Inventory: tracks active AH listings (excluding sold) in tooltips and shopping counts', function()
+  local inv = loadstring("select(2, ...) 'aux.core.inventory'; return _M")('auxForever', addon)
+  local a = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local saved = {}
+  local function set(t, k, v) saved[#saved + 1] = {t, k, rawget(t, k)}; rawset(t, k, v) end
+
+  local owned_list = {
+    {itemKey = {itemID = 2589}, quantity = 15, status = Enum.AuctionStatus.Active},
+    {itemKey = {itemID = 2589}, quantity = 5, status = Enum.AuctionStatus.Active},
+    {itemKey = {itemID = 2589}, quantity = 10, status = Enum.AuctionStatus.Sold},
+  }
+  set(G.C_AuctionHouse, 'GetNumOwnedAuctions', function() return #owned_list end)
+  set(G.C_AuctionHouse, 'GetOwnedAuctionInfo', function(i) return owned_list[i] end)
+  set(G.C_Item, 'GetItemCount', function(id) return id == 2589 and 4 or 0 end)
+  set(G, 'UnitName', function() return 'Alder', 'Stone' end)
+
+  -- Off by default: OWNED_AUCTIONS_UPDATED writes nothing
+  inv.set_enabled(false)
+  inv.clear()
+  fire('OWNED_AUCTIONS_UPDATED')
+  check('Alt Inventory AH: disabled does not record AH auctions', inv.character_count() == 0)
+
+  -- Turn on opt-in tracking and fire OWNED_AUCTIONS_UPDATED
+  inv.set_enabled(true)
+  fire('OWNED_AUCTIONS_UPDATED')
+  local total, entries = inv.item_breakdown(2589)
+  check('Alt Inventory AH: counts active auctions (20) + bags (4), excludes sold (10), keyed by surname',
+    total == 24 and #entries == 1 and entries[1].name == 'Alder Stone'
+    and entries[1].bags == 4 and entries[1].ah == 20)
+  local tip_lines = {}
+  local fake_tip = {
+    AddLine = function(_, l) tip_lines[#tip_lines + 1] = l end,
+    AddDoubleLine = function(_, l, r) tip_lines[#tip_lines + 1] = l .. '|' .. r end,
+  }
+  inv.add_tooltip_lines(fake_tip, 2589)
+  local joined = table.concat(tip_lines, '\n')
+  check('Alt Inventory AH: tooltip shows bags and AH cleanly',
+    joined:find('Owned: 24', 1, true) ~= nil and joined:find('4 bags, 20 AH', 1, true) ~= nil)
+  local sb, extra = inv.shopping_counts(2589, true)
+  check('Alt Inventory AH: shopping_counts includes AH in extra when Count alts is on', sb == 4 and extra == 20)
+
+  -- Clean up
+  inv.set_enabled(false)
+  inv.clear()
+  for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+end)
+
+-- 0.9.1 build 2 (FB-077, ThePurplePhoenixx): sortable Total column (qty x price per item) in Auctions tab
+try('0.9.1 FB-077: Auctions tab Total column displays and sorts qty x price per item', function()
+  local auctions = loadstring("select(2, ...) 'aux.tabs.auctions'; return _M")('auxForever', addon)
+  local total_col, sum_w
+  sum_w = 0
+  for _, c in ipairs(auctions.columns) do
+    sum_w = sum_w + (c.width or 0)
+    if c.title == 'Total' then total_col = c end
+  end
+  check('FB-077: Auctions tab has Total column and total width fits cleanly (<= 1.0)',
+    total_col ~= nil and sum_w <= 1.0001 and auctions.columns[7].title == 'Total')
+  check('FB-077: default primary sort stays Status (col 9) with Item (col 3) tiebreak',
+    auctions.listing.sorts[1] and auctions.listing.columns[auctions.listing.sorts[1].index].title == 'Status'
+    and auctions.listing.sorts[2] and auctions.listing.columns[auctions.listing.sorts[2].index].title == 'Item')
+
+  local cell = {text = new_frame()}
+  local rec_small = {count = 1, unit_buyout_price = 1000, buyout_price = 1000} -- 1 x 10s = 10s
+  local rec_big = {count = 20, unit_buyout_price = 250, buyout_price = 5000} -- 20 x 2s 50c = 50s
+  local rec_none = {count = 1, unit_buyout_price = 0, buyout_price = 0}
+  total_col.fill(cell, rec_big)
+  local formatted = tostring(cell.text.__text):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', '')
+  check('FB-077: Total column formats 20 x 2s 50c as 50s', formatted == '50s')
+  total_col.fill(cell, rec_none)
+  check('FB-077: Total column shows --- when no buyout', cell.text.__text == '---')
+  -- rec_big has smaller unit price (2s 50c vs 10s) but larger total (50s vs 10s); sort_util LT=1, GT=2
+  local sort_util = loadstring("select(2, ...) 'aux.util.sort'; return _M")('auxForever', addon)
+  check('FB-077: Total column sorts by total buyout rather than unit price',
+    total_col.cmp(rec_small, rec_big, false) == sort_util.LT and total_col.cmp(rec_big, rec_small, false) == sort_util.GT)
 end)
 
 -- what players do while the auction house is still answering: a slow auction house that answers

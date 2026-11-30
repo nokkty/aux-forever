@@ -112,6 +112,432 @@ function M.character_settings(saved)
     return saved
 end
 
+do
+    local REGION_NAMES = {'US', 'KR', 'EU', 'TW', 'CN'}
+    local CANONICAL_RULESETS = {
+        Normal = true,
+        PvP = true,
+        RP = true,
+        RPPvP = true,
+        Hardcore = true,
+        ['Hardcore PvP'] = true,
+        ['Hardcore RP'] = true,
+        ['Hardcore RPPvP'] = true,
+    }
+    local HISTORY_MAX_POINTS = 14
+
+    local function trim(s)
+        return type(s) == 'string' and strmatch(s, '^%s*(.-)%s*$') or ''
+    end
+
+    -- 0.9.1 (FB-065, E12 Seen 2026-11-25): Forever returns (first, surname) from UnitName('player')
+    -- joined by Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR.
+    function M.player_name()
+        local first, surname = UnitName('player')
+        first = trim(first)
+        if first == '' then
+            return '', ''
+        end
+        local last = trim(surname)
+        if last ~= '' then
+            local sep = Constants and Constants.CharacterNameSeparatorConsts and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or ' '
+            return first .. sep .. last, first
+        end
+        return first, first
+    end
+
+    local function region_name()
+        local r = GetCurrentRegionName and trim(GetCurrentRegionName())
+        if r and r ~= '' then
+            return strupper(r)
+        end
+        local portal = C_CVar and C_CVar.GetCVar and C_CVar.GetCVar('Portal')
+        if type(portal) == 'string' then
+            portal = strmatch(portal, '^%s*([^:%s]+)')
+            if portal and portal ~= '' then
+                return strupper(portal)
+            end
+        end
+        local id = GetCurrentRegion and GetCurrentRegion()
+        if type(id) == 'number' and REGION_NAMES[id] then
+            return REGION_NAMES[id]
+        end
+    end
+
+    local function ruleset_name()
+        if not (C_GameRules and C_GameRules.IsGameRuleActive and Enum and Enum.GameRule) then
+            return nil
+        end
+        local gr = Enum.GameRule
+        local hc = gr.HardcoreRuleset and C_GameRules.IsGameRuleActive(gr.HardcoreRuleset)
+        local pvp = gr.PvPRuleset and C_GameRules.IsGameRuleActive(gr.PvPRuleset)
+        local rp = gr.RPRuleset and C_GameRules.IsGameRuleActive(gr.RPRuleset)
+        local base = rp and pvp and 'RPPvP' or rp and 'RP' or pvp and 'PvP' or 'Normal'
+        if hc then
+            return base == 'Normal' and 'Hardcore' or ('Hardcore ' .. base)
+        end
+        return base
+    end
+
+    function M.realm_key()
+        local region = region_name()
+        local ruleset = ruleset_name()
+        if region and ruleset then
+            return region .. '-' .. ruleset
+        end
+        local raw = GetRealmName and trim(GetRealmName())
+        if raw and raw ~= '' then
+            return raw
+        end
+        return (region or 'UNKNOWN') .. '-' .. (ruleset or 'Normal')
+    end
+
+    local function is_canonical_realm(key)
+        if type(key) ~= 'string' then return false end
+        local reg, rs = strmatch(key, '^([A-Z]+)%-(.+)$')
+        return reg ~= nil and CANONICAL_RULESETS[rs] == true
+    end
+
+    local function legacy_realm_matches(old_realm, target_realm)
+        if type(old_realm) ~= 'string' or old_realm == target_realm or is_canonical_realm(old_realm) then
+            return false
+        end
+        local target_region, target_ruleset = strmatch(target_realm, '^([A-Z]+)%-(.+)$')
+        if not target_region or not target_ruleset then
+            return false
+        end
+        if trim(old_realm) == '' then
+            return true
+        end
+        local padded = ' ' .. gsub(strlower(old_realm), '[^%a%d]+', ' ') .. ' '
+        for _, code in ipairs{'us', 'eu', 'kr', 'tw', 'cn'} do
+            if strfind(padded, ' ' .. code .. ' ', 1, true) or strmatch(padded, ' ' .. code .. '%d+ ') then
+                if strupper(code) ~= target_region then
+                    return false
+                end
+                break
+            end
+        end
+        local inferred
+        if strfind(padded, ' hardcore ', 1, true) or strfind(padded, ' hc ', 1, true) then
+            inferred = 'Hardcore'
+        elseif strfind(padded, ' rppvp ', 1, true) or strfind(padded, ' rp pvp ', 1, true) then
+            inferred = 'RPPvP'
+        elseif strfind(padded, ' pvp ', 1, true) then
+            inferred = 'PvP'
+        elseif strfind(padded, ' pve ', 1, true) or strfind(padded, ' normal ', 1, true) then
+            inferred = 'Normal'
+        elseif strfind(padded, ' rp ', 1, true) then
+            inferred = 'RP'
+        end
+        if inferred then
+            if inferred == 'Hardcore' then
+                return strfind(target_ruleset, '^Hardcore') ~= nil
+            end
+            return inferred == target_ruleset
+        end
+        return true
+    end
+
+    local function parse_v3_history(str)
+        if type(str) ~= 'string' then return nil end
+        local d, low, mkt, u, pts = strmatch(str, '^([^#]*)#([^#]*)#([^#]*)#([^#]*)#(.*)$')
+        local day = tonumber(d)
+        if not day or day > 1e7 then return nil end
+        local points = {}
+        for part in string.gmatch(pts, '[^;]+') do
+            local pd, pv, pu = strmatch(part, '^(%d+)@(%d+)@?(%d*)$')
+            pd, pv = tonumber(pd), tonumber(pv)
+            if pd and pv then
+                points[pd] = {value = pv, units = tonumber(pu) or 0}
+            end
+        end
+        return {
+            day = day,
+            low = tonumber(low),
+            market = tonumber(mkt),
+            units = tonumber(u),
+            points = points,
+        }
+    end
+
+    local function merge_history_line(a, b)
+        local pa, pb = parse_v3_history(a), parse_v3_history(b)
+        if not pa then return pb and b or a end
+        if not pb then return a end
+        local head, tail = pa, pb
+        if pb.day > pa.day then
+            head, tail = pb, pa
+        end
+        if head.day == tail.day then
+            if tail.low and (not head.low or tail.low < head.low) then
+                head.low = tail.low
+            end
+            if tail.market and (not head.market or (tail.units or 0) > (head.units or 0)) then
+                head.market = tail.market
+                head.units = tail.units
+            end
+        end
+        local merged_pts = {}
+        for d, p in pairs(tail.points) do
+            merged_pts[d] = p
+        end
+        if tail.day < head.day then
+            local tv = tail.market or tail.low
+            if tv and not merged_pts[tail.day] then
+                merged_pts[tail.day] = {value = tv, units = tail.market and (tail.units or 0) or 0}
+            end
+        end
+        for d, p in pairs(head.points) do
+            merged_pts[d] = p
+        end
+        local days = {}
+        for d in pairs(merged_pts) do
+            if d < head.day then
+                tinsert(days, d)
+            end
+        end
+        sort(days, function(x, y) return x > y end)
+        local out = {}
+        for i = 1, min(#days, HISTORY_MAX_POINTS) do
+            local d = days[i]
+            local p = merged_pts[d]
+            tinsert(out, format('%d@%d@%d', d, p.value, p.units or 0))
+        end
+        return format('%d#%s#%s#%s#%s',
+            head.day,
+            head.low and tostring(head.low) or '',
+            head.market and tostring(head.market) or '',
+            head.units and tostring(head.units) or '',
+            table.concat(out, ';')
+        )
+    end
+
+    local function append_unique_searches(dest, src, cap)
+        if type(src) ~= 'table' then return end
+        local seen = {}
+        for _, entry in ipairs(dest) do
+            if type(entry) == 'table' and entry.prettified then
+                seen[entry.prettified] = true
+            end
+        end
+        for _, entry in ipairs(src) do
+            if type(entry) == 'table' and entry.prettified and not seen[entry.prettified] then
+                seen[entry.prettified] = true
+                tinsert(dest, entry)
+                if cap and #dest >= cap then
+                    break
+                end
+            end
+        end
+    end
+
+    -- One-time safe migration from prior Forever subrealm and blank-realm keys into Region-Ruleset.
+    -- Merges daily history points across subrealms so Sniper keeps full history, never mixes
+    -- canonical keys of different rulesets, and drops consumed legacy keys so SavedVariables stays slim.
+    function M.migrate_saved_data(saved, target_realm, faction, full_name, first_name)
+        if type(saved) ~= 'table' or not is_canonical_realm(target_realm) then
+            return false
+        end
+        local migrated = false
+
+        -- 1. Realm table: characters, recent_searches, favorite_searches
+        if type(saved.realm) == 'table' then
+            local old_realms = {}
+            for key in pairs(saved.realm) do
+                if legacy_realm_matches(key, target_realm) then
+                    tinsert(old_realms, key)
+                end
+            end
+            if #old_realms > 0 then
+                sort(old_realms)
+                saved.realm[target_realm] = saved.realm[target_realm] or {}
+                local dest = assign(saved.realm[target_realm], {
+                    characters = {},
+                    recent_searches = {},
+                    favorite_searches = {},
+                })
+                for _, old_key in ipairs(old_realms) do
+                    local old = saved.realm[old_key]
+                    if type(old) == 'table' then
+                        if type(old.characters) == 'table' then
+                            for name, stamp in pairs(old.characters) do
+                                if type(stamp) == 'number' and (not dest.characters[name] or stamp > dest.characters[name]) then
+                                    dest.characters[name] = stamp
+                                end
+                            end
+                        end
+                        append_unique_searches(dest.favorite_searches, old.favorite_searches)
+                        append_unique_searches(dest.recent_searches, old.recent_searches, 50)
+                    end
+                    saved.realm[old_key] = nil
+                    migrated = true
+                end
+            end
+        end
+
+        -- 2. Faction table: history, post, inventory
+        if type(saved.faction) == 'table' and faction and faction ~= '' then
+            local suffix = '|' .. faction
+            local old_factions = {}
+            for key in pairs(saved.faction) do
+                local old_realm, old_faction = strmatch(key, '^(.-)|([^|]+)$')
+                if old_faction == faction and legacy_realm_matches(old_realm, target_realm) then
+                    tinsert(old_factions, key)
+                end
+            end
+            local dest_key = target_realm .. suffix
+            if #old_factions > 0 then
+                sort(old_factions)
+                saved.faction[dest_key] = saved.faction[dest_key] or {}
+                local dest = assign(saved.faction[dest_key], {
+                    history = {},
+                    post = {},
+                    inventory = {chars = {}, account_bank = {}},
+                })
+                if dest.history_version == 2 then
+                    dest.history_version = 3
+                elseif dest.history_version ~= 3 then
+                    dest.history = {}
+                    dest.history_version = 3
+                end
+                dest.inventory.chars = dest.inventory.chars or {}
+                dest.inventory.account_bank = dest.inventory.account_bank or {}
+                for _, old_key in ipairs(old_factions) do
+                    local old = saved.faction[old_key]
+                    if type(old) == 'table' then
+                        if (old.history_version == 2 or old.history_version == 3) and type(old.history) == 'table' then
+                            for item_key, line in pairs(old.history) do
+                                if type(line) == 'string' then
+                                    if dest.history[item_key] then
+                                        dest.history[item_key] = merge_history_line(dest.history[item_key], line)
+                                    else
+                                        dest.history[item_key] = line
+                                    end
+                                end
+                            end
+                        end
+                        if type(old.post) == 'table' then
+                            for item_key, val in pairs(old.post) do
+                                if dest.post[item_key] == nil then
+                                    dest.post[item_key] = val
+                                end
+                            end
+                        end
+                        if type(old.inventory) == 'table' then
+                            if type(old.inventory.chars) == 'table' then
+                                for cname, entry in pairs(old.inventory.chars) do
+                                    if dest.inventory.chars[cname] == nil then
+                                        dest.inventory.chars[cname] = entry
+                                    end
+                                end
+                            end
+                            if type(old.inventory.account_bank) == 'table' then
+                                for item_id, count in pairs(old.inventory.account_bank) do
+                                    if dest.inventory.account_bank[item_id] == nil then
+                                        dest.inventory.account_bank[item_id] = count
+                                    end
+                                end
+                            end
+                        end
+                        if type(old.price_keys_since) == 'number' then
+                            dest.price_keys_since = dest.price_keys_since and min(dest.price_keys_since, old.price_keys_since) or old.price_keys_since
+                        end
+                    end
+                    saved.faction[old_key] = nil
+                    migrated = true
+                end
+            end
+            -- Upgrade first-name-only inventory entry to full Forever surname when present
+            local dest = saved.faction[dest_key]
+            if type(dest) == 'table' and type(dest.inventory) == 'table' and type(dest.inventory.chars) == 'table'
+                    and first_name and full_name and first_name ~= '' and first_name ~= full_name then
+                if dest.inventory.chars[first_name] and not dest.inventory.chars[full_name] then
+                    dest.inventory.chars[full_name] = dest.inventory.chars[first_name]
+                    dest.inventory.chars[first_name] = nil
+                    migrated = true
+                end
+            end
+        end
+
+        -- 3. Character table: tooltip settings and active bid auction IDs
+        if type(saved.character) == 'table' and full_name and full_name ~= '' then
+            local dest_key = target_realm .. '|' .. full_name
+            local old_chars = {}
+            for key in pairs(saved.character) do
+                if key ~= dest_key then
+                    local old_realm, old_name = strmatch(key, '^(.-)|([^|]+)$')
+                    local name_matches = old_name == full_name or (first_name and first_name ~= '' and old_name == first_name)
+                    if name_matches and (legacy_realm_matches(old_realm, target_realm) or (old_realm == target_realm and old_name == first_name)) then
+                        tinsert(old_chars, key)
+                    end
+                end
+            end
+            if #old_chars > 0 then
+                -- Sort so non-empty legacy keys run first and blank-realm keys (newest post-Nov 20) win tooltip settings
+                sort(old_chars, function(a, b)
+                    local ab = strmatch(a, '^|') ~= nil
+                    local bb = strmatch(b, '^|') ~= nil
+                    if ab ~= bb then return not ab end
+                    return a < b
+                end)
+                local dest_had_tooltip = type(saved.character[dest_key]) == 'table' and type(saved.character[dest_key].tooltip) == 'table'
+                local dest_had_upgrades = type(saved.character[dest_key]) == 'table' and type(saved.character[dest_key].upgrades) == 'table' and next(saved.character[dest_key].upgrades) ~= nil
+                saved.character[dest_key] = saved.character[dest_key] or {}
+                local dest = saved.character[dest_key]
+                dest.bid_auction_ids = dest.bid_auction_ids or {}
+                local seen_bids = {}
+                for _, id in ipairs(dest.bid_auction_ids) do seen_bids[id] = true end
+                for _, old_key in ipairs(old_chars) do
+                    local old = saved.character[old_key]
+                    if type(old) == 'table' then
+                        if not dest_had_tooltip and type(old.tooltip) == 'table' then
+                            dest.tooltip = dest.tooltip or {}
+                            for k, v in pairs(old.tooltip) do
+                                dest.tooltip[k] = v
+                            end
+                        end
+                        if not dest_had_upgrades and type(old.upgrades) == 'table' then
+                            dest.upgrades = dest.upgrades or {}
+                            for k, v in pairs(old.upgrades) do
+                                if k == 'weights' and type(v) == 'table' then
+                                    dest.upgrades.weights = dest.upgrades.weights or {}
+                                    for spec_id, spec_weights in pairs(v) do
+                                        if type(spec_weights) == 'table' then
+                                            local copy = {}
+                                            for stat, weight in pairs(spec_weights) do
+                                                copy[stat] = weight
+                                            end
+                                            dest.upgrades.weights[spec_id] = copy
+                                        end
+                                    end
+                                elseif type(v) ~= 'table' then
+                                    dest.upgrades[k] = v
+                                end
+                            end
+                        end
+                        if type(old.bid_auction_ids) == 'table' then
+                            for _, id in ipairs(old.bid_auction_ids) do
+                                if not seen_bids[id] then
+                                    seen_bids[id] = true
+                                    tinsert(dest.bid_auction_ids, id)
+                                end
+                            end
+                            while #dest.bid_auction_ids > 200 do
+                                tremove(dest.bid_auction_ids, 1)
+                            end
+                        end
+                    end
+                    saved.character[old_key] = nil
+                    migrated = true
+                end
+            end
+        end
+
+        return migrated
+    end
+end
+
 function event.AUX_LOADED()
     _G.aux = aux or {}
     assign(aux, {
@@ -161,22 +587,29 @@ function event.AUX_LOADED()
         -- the Upgrades tab's stats of random endings, read from auctions (tabs/upgrades/core.lua)
         ending_stats = {},
     })
+    -- 0.9.1 (FB-065, marcus4555; E12 Seen 2026-11-25): Forever shares one auction house across all
+    -- backend subrealms in a region + ruleset, GetRealmName() returns "" since build 1.60.1.71037,
+    -- and UnitName('player') returns first, surname separated by CHARACTERNAME_SURNAME_SEPARATOR.
+    local realm = realm_key()
+    local full_name, first_name = player_name()
+    local faction = UnitFactionGroup('player') or ''
+    migrate_saved_data(aux, realm, faction, full_name, first_name)
+
     do
-        local key = format('%s|%s', GetRealmName(), UnitName'player')
+        local key = format('%s|%s', realm, full_name)
         aux.character[key] = aux.character[key] or {}
         M.character_data = character_settings(aux.character[key])
     end
     do
-        local key = GetRealmName()
-        aux.realm[key] = aux.realm[key] or {}
-        M.realm_data = assign(aux.realm[key], {
+        aux.realm[realm] = aux.realm[realm] or {}
+        M.realm_data = assign(aux.realm[realm], {
             characters = {},
             recent_searches = {},
             favorite_searches = {},
         })
     end
     do
-        local key = format('%s|%s', GetRealmName(), UnitFactionGroup 'player')
+        local key = format('%s|%s', realm, faction)
         aux.faction[key] = aux.faction[key] or {}
         M.faction_data = assign(aux.faction[key], {
             history = {},
@@ -349,28 +782,100 @@ do
 end
 
 -- Forever: Blizzard's AuctionHouseFrame must stay "shown" while the auction house is open,
--- because hiding it closes the auction house. Instead it is kept invisible behind aux.
+-- because hiding it closes the auction house.
+-- 0.9.1 (FB-073, user_dukecs8kvla8mj40 & marstech1): keep AuctionHouseFrame at full scale and
+-- park it off-screen when hidden instead of shrinking it to 1% scale. Shrinking to 1% made UI
+-- skins (EllesmereUI), TSM tabs, and Blizzard widgets measure at 1% scale and stay warped when
+-- shown. Re-parks via UpdateUIPanelPositions and SetPoint hooks (zero per-frame OnUpdate cost).
 do
     local blizzard_visible = false
     local HIDDEN_SCALE = .01
+    local PARK_X = -20000
+    local saved_points
+    local parking = false
 
-    -- The game lays out its side windows (UIParentPanelManager) with offsets divided by the
-    -- window's scale. Any layout while the Blizzard window is shrunk (opening the character sheet,
-    -- spellbook, a vendor...) therefore puts it 100 times too far away, off screen, and growing
-    -- it back left it there: the Blizzard UI button seemed to do nothing. Bring such an anchor
-    -- back to what the layout meant.
-    function M.fix_blizzard_frame_position()
-        local point, relative_to, relative_point, x, y = AuctionHouseFrame:GetPoint(1)
-        if point and y and abs(y) > UIParent:GetHeight() then
-            AuctionHouseFrame:ClearAllPoints()
-            AuctionHouseFrame:SetPoint(point, relative_to, relative_point, x * HIDDEN_SCALE, y * HIDDEN_SCALE)
+    local function is_parked_point(x)
+        return type(x) == 'number' and x <= -10000
+    end
+
+    local function save_blizzard_points()
+        if not AuctionHouseFrame or not AuctionHouseFrame.GetPoint then return end
+        local n = AuctionHouseFrame.GetNumPoints and AuctionHouseFrame:GetNumPoints()
+        if type(n) ~= 'number' or n < 1 then
+            local point, relative_to, relative_point, x, y = AuctionHouseFrame:GetPoint(1)
+            if type(point) == 'string' and not is_parked_point(x) then
+                saved_points = {{point, relative_to, relative_point, x, y}}
+            end
+            return
+        end
+        local pts = {}
+        for i = 1, n do
+            local point, relative_to, relative_point, x, y = AuctionHouseFrame:GetPoint(i)
+            if type(point) == 'string' then
+                if i == 1 and is_parked_point(x) then
+                    return
+                end
+                tinsert(pts, {point, relative_to, relative_point, x, y})
+            end
+        end
+        if #pts > 0 then
+            saved_points = pts
         end
     end
 
-    -- Blizzard sizes its tabs to their text when they are shown. While the window is shrunk to
-    -- 1% that measurement can come out far too wide, and the tabs (Buy, Sell, Auctions) then ran
-    -- off the screen once the window was shown at full size (Tyler, 2026-10-05, not reproduced).
-    -- Measure them again at full size with Blizzard's own code.
+    function M.park_blizzard_frame()
+        if blizzard_visible or not AuctionHouseFrame or parking then
+            return
+        end
+        if AuctionHouseFrame.IsProtected and AuctionHouseFrame:IsProtected() and InCombatLockdown() then
+            return
+        end
+        save_blizzard_points()
+        parking = true
+        AuctionHouseFrame:SetClampedToScreen(false)
+        AuctionHouseFrame:ClearAllPoints()
+        AuctionHouseFrame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', PARK_X, 0)
+        AuctionHouseFrame:SetAlpha(0)
+        AuctionHouseFrame:EnableMouse(false)
+        parking = false
+    end
+
+    local function restore_blizzard_points()
+        if not AuctionHouseFrame then return end
+        parking = true
+        if saved_points and #saved_points > 0 then
+            AuctionHouseFrame:ClearAllPoints()
+            for _, pt in ipairs(saved_points) do
+                AuctionHouseFrame:SetPoint(pt[1], pt[2], pt[3], pt[4], pt[5])
+            end
+        else
+            local _, _, _, x = AuctionHouseFrame:GetPoint(1)
+            if is_parked_point(x) then
+                if UpdateUIPanelPositions then
+                    UpdateUIPanelPositions(AuctionHouseFrame)
+                end
+                local _, _, _, nx = AuctionHouseFrame:GetPoint(1)
+                if is_parked_point(nx) then
+                    AuctionHouseFrame:ClearAllPoints()
+                    AuctionHouseFrame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', 16, -116)
+                end
+            end
+        end
+        parking = false
+    end
+
+    -- Fallback for any anchor scaled far off screen vertically (from before 0.9.1 or an external layout).
+    function M.fix_blizzard_frame_position()
+        local point, relative_to, relative_point, x, y = AuctionHouseFrame:GetPoint(1)
+        if type(point) == 'string' and type(y) == 'number' and abs(y) > max(2000, UIParent:GetHeight()) then
+            parking = true
+            AuctionHouseFrame:ClearAllPoints()
+            AuctionHouseFrame:SetPoint(point, relative_to, relative_point, (x or 0) * HIDDEN_SCALE, y * HIDDEN_SCALE)
+            parking = false
+        end
+    end
+
+    -- Re-run OnShow on Blizzard's own tabs so they stay cleanly sized when revealed.
     function M.resize_blizzard_tabs()
         local auctions_frame = AuctionHouseFrame.AuctionsFrame
         for _, tabs in ipairs{AuctionHouseFrame.Tabs, type(auctions_frame) == 'table' and auctions_frame.Tabs} do
@@ -389,10 +894,7 @@ do
 
     -- 0.8.0.1 (FB-034, reported by Chawitsch): Blizzard's auction house window takes the left and
     -- center places of the game's window layout ("doublewide"), so a side window such as
-    -- Professions goes to the right of it. Shrunk to 1% and invisible, that window is only a few
-    -- pixels wide, so the side window moved a little to the right whenever aux was open
-    -- (Blizzard_UIParentPanelManager, UpdateUIPanelPositions: the right place starts after the
-    -- doublewide window's width and offset, plus the gap). While Blizzard's window is hidden, the side
+    -- Professions goes to the right of it. While Blizzard's window is parked off-screen, the side
     -- window goes back to where it stands without the auction house: the left place, at the game's
     -- own offsets. aux only moves that window after the game placed it (a hook that runs after the
     -- game's code), never changes the game's layout tables, and skips protected windows in combat.
@@ -415,8 +917,6 @@ do
         end
         local scale = side:GetScale()
         local left = number(GetUIPanelLayoutAttribute('LEFT_OFFSET')) + number(side:GetAttribute('UIPanelLayout-xoffset'))
-        -- where the game puts the right place: after the auction house window as it is now (1%), or
-        -- at full size when the layout ran before aux shrank it
         local gap = number(AuctionHouseFrame:GetAttribute('UIPanelLayout-xoffset')) + number(GetUIPanelLayoutAttribute('PANEl_SPACING_X'))
         local widths = {number(GetUIPanelWidth(AuctionHouseFrame)), GetUIPanelWidthUnscaled and number(GetUIPanelWidthUnscaled(AuctionHouseFrame)) or nil}
         for _, width in ipairs(widths) do
@@ -431,14 +931,19 @@ do
     function M.hook_panel_layout()
         if layout_hooked or not UpdateUIPanelPositions then return end
         layout_hooked = true
-        hooksecurefunc('UpdateUIPanelPositions', function() settle_side_panel() end)
+        hooksecurefunc('UpdateUIPanelPositions', function()
+            settle_side_panel()
+            if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+                park_blizzard_frame()
+            end
+        end)
     end
 
     function M.set_blizzard_frame_shown(shown)
         if not AuctionHouseFrame then return end
         blizzard_visible = shown
         if shown then
-            AuctionHouseFrame:SetScale(1)
+            restore_blizzard_points()
             fix_blizzard_frame_position()
             resize_blizzard_tabs()
             -- never off screen, whatever moved it
@@ -448,10 +953,8 @@ do
             -- both windows sit in the same layer, and whichever was shown or clicked last is on top
             AuctionHouseFrame:Raise()
         else
-            AuctionHouseFrame:SetScale(HIDDEN_SCALE)
-            AuctionHouseFrame:SetAlpha(0)
-            AuctionHouseFrame:EnableMouse(false)
-            -- the game may have placed a side window while this window was still full size
+            park_blizzard_frame()
+            -- the game may have placed a side window to the right of AuctionHouseFrame
             settle_side_panel()
         end
         do (update_blizzard_button or pass)() end
@@ -471,8 +974,16 @@ do
         end)
         AuctionHouseFrame:HookScript('OnHide', function()
             blizzard_visible = false
+            saved_points = nil
             do (update_blizzard_button or pass)() end
         end)
+        if hooksecurefunc and AuctionHouseFrame.SetPoint then
+            hooksecurefunc(AuctionHouseFrame, 'SetPoint', function()
+                if not blizzard_visible and not parking and AuctionHouseFrame:IsShown() then
+                    park_blizzard_frame()
+                end
+            end)
+        end
     end
 
     function event.AUCTION_HOUSE_LOADED()
