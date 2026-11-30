@@ -461,8 +461,8 @@ New files: **full game restart** (not `/reload`). Open the auction house and aux
       a gold Search button, a "WEARING NOW" box and a "Weights:" line at the bottom. Take a
       screenshot.
 - [ ] 2. In the Spec box, click and pick your spec (for a Shaman: Enhancement). The "Weights:" line
-      at the bottom changes to that spec's stats, for Enhancement "Weapon DPS 6, Hit 5, Expertise
-      4, Strength 3, Intellect 2, Spell Power 1".
+      at the bottom changes to that spec's stats, for Enhancement "Hit 10.5, Expertise 9.5, Weapon
+      DPS 7, Strength 1, Attack Power 0.5, Intellect 0.45, Spell Power 0.35".
 - [ ] 3. Click the **Two-Hand** slot button (or the slot of the weapon you use). It turns gold, and
       "WEARING NOW" shows your weapon's name and "Score" with a number.
 - [ ] 4. Press **Search**. The bar at the bottom of aux moves, then the table fills with items that
@@ -483,11 +483,11 @@ New files: **full game restart** (not `/reload`). Open the auction house and aux
       a Score 12 higher than yours, it says 4.0 (12 points / 3 gold). Click the "Per gold" title:
       the cheapest gain per gold comes first, click again for the best first.
 - [ ] 11. Click **Change weights** at the bottom left. A window "SETTINGS / UPGRADE WEIGHTS" opens
-      with your spec and one box per stat (20 boxes, two columns). Take a screenshot.
-- [ ] 12. In the Hit box type `9`, then click anywhere outside the box. The 9 turns gold, and the
-      "Weights:" line on the tab shows "Hit 9" in gold. Search again: the scores change.
-- [ ] 13. Press **Reset to defaults**: Hit goes back to its number from the guide (5 for
-      Enhancement), not gold. Close the window.
+      with your spec and one box per stat (22 boxes, two columns). Take a screenshot.
+- [ ] 12. In the Hit box type `14`, then click anywhere outside the box. The 14 turns gold, and the
+      "Weights:" line on the tab shows "Hit 14" in gold. Search again: the scores change.
+- [ ] 13. Press **Reset to defaults**: Hit goes back to its default (10.5 for Enhancement), not gold.
+      Close the window.
 - [ ] 14. Open Settings (the gear at the top right). The right column ends, under TOOLTIP LINES,
       with UPGRADES: one row "Stat weights" with a small gray line under it (for example
       "0 endings saved") and two buttons, **Clear** and **Edit**, all inside the window with nothing
@@ -496,9 +496,9 @@ New files: **full game restart** (not `/reload`). Open the auction house and aux
       moves down): the left column is still inside the window. Click the theme you use again.
       Then press Escape, Options, AddOns, auxForever: the same UPGRADES row is at the bottom of the
       right column, above the line with the Clear buttons. Take a screenshot.
-- [ ] 15. As Enhancement, the "Weights:" line includes "Attack Power 1.5", and in Change weights
-      the Attack Power box shows 1.5 (not gold). Type 6 in the Strength box and click outside it:
-      Attack Power shows 3.
+- [ ] 15. As Enhancement, the "Weights:" line includes "Attack Power 0.5", and in Change weights
+      the Attack Power box shows 0.5 (not gold). Type 4 in the Strength box and click outside it:
+      Attack Power shows 2.
 
 ### Buying on the Upgrades tab (added 2026-11-17)
 

@@ -15,9 +15,12 @@ A change that comes from a player's feedback credits them by in-game name at the
   spec's stat priority, and lists the ones that beat what you wear, with the gain and the stats that
   change. Rings and trinkets are compared with the weaker of the two you wear, a two-hander with
   both hands. Your spec, slot and level choice are remembered for each character.
-- The stat priorities come from Icy Veins' WoW Forever guides, one per spec. A stat higher in the
-  list counts more per point; Hit and Crit are counted per percent, like any other point, so they
-  may be undervalued.
+- The stat priorities come from Icy Veins' WoW Forever guides, one per spec, with calibrated
+  point-equivalent weights anchored to each spec's main stat. Combat ratings (Hit, Crit, Haste,
+  Expertise, Armor Pen, Dodge, Parry, Block) are converted to percent using Forever's rating rates,
+  combined Spell Power counts for healers as well as casters, matching spell school bonuses count
+  (capped against double-counting multi-school items), and main-hand, off-hand (50%), and ranged
+  weapon DPS are weighted separately.
 - Attack Power counts for physical specs, worth what the Strength or Agility that gives it is
   worth (from each guide: a Warrior's Strength gives 2 Attack Power, a Rogue's Agility 1).
 - Random endings ("of the Bear", "of the Owl", ...) count: each ending's stats are read from one

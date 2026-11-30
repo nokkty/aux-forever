@@ -276,7 +276,7 @@ local function weights_text(spec)
         local text = (weights.STAT_NAMES[part.name] or part.name) .. ' ' .. format('%g', part.value)
         parts[i] = own[part.name] and aux.color.accent.text(text) or text
     end
-    local source = next(own) and 'Your own numbers in gold; the rest from Icy Veins (WoW Forever), ' or 'From Icy Veins (WoW Forever), '
+    local source = next(own) and 'Your own numbers in gold; point weights (Icy Veins order), ' or 'Point weights (Icy Veins order), '
     return 'Weights: ' .. table.concat(parts, ', ') .. '. ' .. source .. spec.name .. '.'
 end
 

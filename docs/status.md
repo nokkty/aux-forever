@@ -199,6 +199,10 @@ build 2) merged into `search-upgrade-support`, and PR #47 closed on Tyler's repo
 - Experiments: 0.9.1 build 2 used `E12` (`FB-065`) and `E13` (TSM research), so the Upgrades tab's
   experiments `E12` to `E15` are now `E14` to `E17` in every file.
 - Tab numbers: Tyler's new `FB-071` Post timing test used tab 3 and was set to 4.
+- Scoring model improvements (2026-11-30): calibrated point-equivalent weights (`main stat = 1.0`)
+  and Forever combat rating divisors (`14/10/12/15/5`) in `core/weights.lua`; combined Spell Power
+  for healers and capped school spell damage bonuses; separate `Ranged DPS` and 50% off-hand DPS
+  (with MH vs OH selection when dual-wielding) in `core/stats.lua`. Tests added in `tests/load_test.lua`.
 
 **Saved for later (Tyler, 2026-11-16: "Just save the test for a later date :) and we will monitor
 feedback"):** the in-game check of buying through a row of many sellers (S-08; build 7 step 3,

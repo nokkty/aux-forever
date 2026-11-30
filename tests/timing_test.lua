@@ -538,7 +538,7 @@ return function(env)
     local by_suffix = {}
     for _, r in ipairs(up.results()) do by_suffix[r.browse_key.itemSuffix] = r end
     local bear, owl, bear2 = by_suffix[11], by_suffix[12], by_suffix[13]
-    local base = 3 * 6 -- the plain maul: 3 DPS at Weapon DPS 6
+    local base = 3 * 7 -- the plain maul: 3 DPS at Weapon DPS 7
     check('endings: the Bear counts its Strength', bear and bear.upgrade.score > base and not bear.base_only)
     check('endings: the Owl counts its Intellect, less than the Bear\'s Strength for Enhancement', owl and owl.upgrade.score > base and owl.upgrade.score < bear.upgrade.score)
     check('endings: a second version of the Bear uses the same stats', bear2 and bear2.upgrade.score == bear.upgrade.score)

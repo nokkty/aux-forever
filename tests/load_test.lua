@@ -6388,8 +6388,8 @@ try('upgrades: stats, scores and the worn item', function()
 end)
 
 -- Upgrades tab: each spec's stat priority (Icy Veins, WoW Forever; docs/stat-priorities.md) as
--- ranked weights (option A, Ben 2026-11-16): first of n is worth n per point, the last 1
-try('upgrades: stat priorities and ranked weights', function()
+-- calibrated point-equivalent weights (main stat 1.0, percent stats per 1% via Forever rating rates)
+try('upgrades: stat priorities and calibrated weights', function()
   local require = loadstring("select(2, ...) 'aux.test.weights'; return require")('auxForever', addon)
   local weights, stats = require 'aux.core.weights', require 'aux.core.stats'
   local classes = {'DRUID', 'HUNTER', 'MAGE', 'PALADIN', 'PRIEST', 'ROGUE', 'SHAMAN', 'WARLOCK', 'WARRIOR'}
@@ -6412,17 +6412,26 @@ try('upgrades: stat priorities and ranked weights', function()
 
   local enh = weights.spec('SHAMAN', 'enhancement')
   local r = weights.ranks(enh)
-  check('weights: ranked, first of 6 is 6, last is 1', r.weapon_dps == 6 and r.hit == 5 and r.spell_power == 1 and r.agility == nil)
+  check('weights: calibrated defaults, main stat 1.0 and derived AP',
+    r.weapon_dps == 7.0 and r.hit == 10.5 and r.strength == 1.0 and r.attack_power == 0.5 and r.spell_power == 0.35)
   local w = weights.weights(enh)
-  check('weights: by the game\'s stat names', w.ITEM_MOD_DAMAGE_PER_SECOND_SHORT == 6 and w.ITEM_MOD_STRENGTH_SHORT == 3 and w.ITEM_MOD_AGILITY_SHORT == nil)
-  check('weights: a score with them', stats.score({ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 10, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 2}, w) == 10 * 3 + 2 * 6)
+  check('weights: converted to game stat names and rating divisors',
+    w.ITEM_MOD_DAMAGE_PER_SECOND_SHORT == 7.0 and w.ITEM_MOD_STRENGTH_SHORT == 1.0 and w.ITEM_MOD_AGILITY_SHORT == 0.65
+    and math.abs(w.ITEM_MOD_HIT_RATING_SHORT - 10.5 / 10) < 1e-9)
+  check('weights: a score with them',
+    math.abs(stats.score({ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 10, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 2}, w) - (10 * 1.0 + 10 * 0.65 + 2 * 7.0)) < 1e-9)
   local tank = weights.weights(weights.spec('WARRIOR', 'protection_survival'))
-  check('weights: avoidance counts dodge, parry and block', tank.ITEM_MOD_DODGE_RATING_SHORT == 2 and tank.ITEM_MOD_PARRY_RATING_SHORT == 2 and tank.ITEM_MOD_BLOCK_RATING_SHORT == 2)
+  check('weights: avoidance divides dodge (12), parry (15) and block (5)',
+    math.abs(tank.ITEM_MOD_DODGE_RATING_SHORT - 11 / 12) < 1e-9
+    and math.abs(tank.ITEM_MOD_PARRY_RATING_SHORT - 11 / 15) < 1e-9
+    and math.abs(tank.ITEM_MOD_BLOCK_RATING_SHORT - 11 / 5) < 1e-9)
   check('weights: an unknown spec id', weights.spec('SHAMAN', 'tank') == nil)
   -- Forever's names (E16, seen in game): Hit (Spell), Spell Damage, Mana Per 5 Sec. count too
   local shadow = weights.weights(weights.spec('PRIEST', 'shadow'))
-  check('weights: Forever\'s other names count', shadow.ITEM_MOD_HIT_SPELL_RATING_SHORT == 5 and shadow.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT == 4 and shadow.ITEM_MOD_SPELL_PENETRATION_SHORT == 2)
-  check('weights: and MP5 under both names', weights.weights(weights.spec('PRIEST', 'holy')).ITEM_MOD_POWER_REGEN0_SHORT == 4)
+  check('weights: Forever\'s other names count',
+    math.abs(shadow.ITEM_MOD_HIT_SPELL_RATING_SHORT - 11 / 10) < 1e-9
+    and shadow.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT == 1.1 and shadow.ITEM_MOD_SPELL_PENETRATION_SHORT == 1.5)
+  check('weights: and MP5 under both names', weights.weights(weights.spec('PRIEST', 'holy')).ITEM_MOD_POWER_REGEN0_SHORT == 2.2)
 end)
 
 -- The Upgrades tab (tab 3, docs/upgrades.md): pick a spec and a slot, search the slot's gear the
@@ -6499,7 +6508,7 @@ try('upgrades tab: search, score and list upgrades', function()
   local results = up.results()
   check('upgrades tab: only what beats the worn item is listed', #results == 1 and results[1].name == 'Better Axe')
   local u = results[1] and results[1].upgrade
-  check('upgrades tab: with its score and gain', u and math.abs(u.score - (19 * 3 + 32 * 6)) < 1e-9 and u.percent and u.percent > 0)
+  check('upgrades tab: with its score and gain', u and math.abs(u.score - (19 * 1.0 + 32 * 7.0)) < 1e-9 and u.percent and u.percent > 0)
   local text = up.changes_text(u and u.changes)
   check('upgrades tab: the changes, DPS first', text:find('+3.1 DPS', 1, true) and text:find('+4 Strength', 1, true) and text:find('-8 Stamina', 1, true))
   check('upgrades tab: the gain as a percent', up.gain_text({percent = 16.84, gain = 2}) == '+16.8%' and up.gain_text({gain = 12}) == '+12.0')
@@ -6561,19 +6570,19 @@ try('upgrades tab: weights editor and gain per gold', function()
 
   -- the player's numbers over the guide's
   local r = weights.ranks(enh, {hit = 9, spell_power = 0, agility = 1.5, nonsense = 4})
-  check('weights: own numbers replace the guide\'s', r.hit == 9 and r.weapon_dps == 6)
+  check('weights: own numbers replace the guide\'s', r.hit == 9 and r.weapon_dps == 7)
   check('weights: 0 leaves a stat out, a new stat can be added', r.spell_power == nil and r.agility == 1.5 and r.nonsense == nil)
-  check('weights: and reach the game\'s names', weights.weights(enh, {hit = 9}).ITEM_MOD_HIT_SPELL_RATING_SHORT == 9)
-  check('weights: every stat is in the editor\'s list', #weights.STAT_ORDER == 20)
+  check('weights: and reach the game\'s names', math.abs(weights.weights(enh, {hit = 9}).ITEM_MOD_HIT_SPELL_RATING_SHORT - 0.9) < 1e-9)
+  check('weights: every stat is in the editor\'s list', #weights.STAT_ORDER == 22)
   local named = true
   for _, name in ipairs(weights.STAT_ORDER) do named = named and weights.STATS[name] ~= nil and weights.STAT_NAMES[name] ~= nil end
   check('weights: each one known and named', named)
 
   -- kept per character and spec; only numbers that differ from the guide's
   up.set_weight('enhancement', 'hit', 9)
-  up.set_weight('enhancement', 'strength', 3) -- the guide's number: nothing kept
+  up.set_weight('enhancement', 'strength', 1) -- the guide's number: nothing kept
   check('weights: an own number is kept for this character', aux_env.character_data.upgrades.weights.enhancement.hit == 9 and aux_env.character_data.upgrades.weights.enhancement.strength == nil)
-  check('weights: the tab scores with it', up.spec_weights(enh).ITEM_MOD_HIT_MELEE_RATING_SHORT == 9)
+  check('weights: the tab scores with it', math.abs(up.spec_weights(enh).ITEM_MOD_HIT_MELEE_RATING_SHORT - 0.9) < 1e-9)
   check('weights: other specs keep the guide\'s', up.overrides('elemental').hit == nil)
   up.set_weight('enhancement', 'hit', nil)
   check('weights: an empty box brings back the guide\'s', aux_env.character_data.upgrades.weights.enhancement == nil)
@@ -6589,7 +6598,7 @@ try('upgrades tab: weights editor and gain per gold', function()
   check('weights editor: opens in the dialog layer', up.weights_popup.__shown and up.weights_popup:GetFrameStrata() == 'DIALOG')
   local hit_box
   for _, box in ipairs(up.weight_boxes) do if box.stat == 'hit' then hit_box = box end end
-  check('weights editor: shows the guide\'s number', hit_box and hit_box:GetText() == '5')
+  check('weights editor: shows the guide\'s number', hit_box and hit_box:GetText() == '10.5')
   hit_box:SetText('7')
   hit_box.focus_loss(hit_box)
   check('weights editor: a typed number is kept', up.overrides('enhancement').hit == 7)
@@ -6597,7 +6606,7 @@ try('upgrades tab: weights editor and gain per gold', function()
   hit_box.focus_loss(hit_box)
   check('weights editor: text that is not a number changes nothing', up.overrides('enhancement').hit == 7 and hit_box:GetText() == '7')
   up.reset_button.__scripts.OnClick(up.reset_button)
-  check('weights editor: Reset to defaults', up.overrides('enhancement').hit == nil and hit_box:GetText() == '5')
+  check('weights editor: Reset to defaults', up.overrides('enhancement').hit == nil and hit_box:GetText() == '10.5')
   up.weights_popup:Hide()
 
   -- Settings has a way in
@@ -6619,19 +6628,91 @@ try('weights: attack power from each guide\'s conversion', function()
   local require = loadstring("select(2, ...) 'aux.test.weights_ap'; return require")('auxForever', addon)
   local weights = require 'aux.core.weights'
   local function ap(class, id, own) return weights.ranks(weights.spec(class, id), own).attack_power end
-  check('ap: Enhancement, Strength 3 gives 2 Attack Power each: 1.5', ap('SHAMAN', 'enhancement') == 1.5)
-  check('ap: and it reaches the game\'s names', weights.weights(weights.spec('SHAMAN', 'enhancement')).ITEM_MOD_ATTACK_POWER_SHORT == 1.5 and weights.weights(weights.spec('SHAMAN', 'enhancement')).ITEM_MOD_MELEE_ATTACK_POWER_SHORT == 1.5)
+  check('ap: Enhancement, Strength 1 gives 2 Attack Power each: 0.5', ap('SHAMAN', 'enhancement') == 0.5)
+  check('ap: and it reaches the game\'s names', weights.weights(weights.spec('SHAMAN', 'enhancement')).ITEM_MOD_ATTACK_POWER_SHORT == 0.5 and weights.weights(weights.spec('SHAMAN', 'enhancement')).ITEM_MOD_MELEE_ATTACK_POWER_SHORT == 0.5)
   check('ap: Arms and Fury, Strength 1: 0.5', ap('WARRIOR', 'arms') == .5 and ap('WARRIOR', 'fury') == .5)
-  check('ap: Agility gives Warriors none, Protection goes by Strength 2: 1', ap('WARRIOR', 'protection') == 1)
-  check('ap: Rogues, 1 per Agility: Agility\'s weight', ap('ROGUE', 'assassination') == 3 and ap('ROGUE', 'combat') == 3 and ap('ROGUE', 'subtlety') == 1)
-  check('ap: Feral, the most of Strength and Agility in Cat Form', ap('DRUID', 'feral') == 2)
-  check('ap: Retribution 1, Protection Paladin 1 per Strength', ap('PALADIN', 'retribution') == 1 and ap('PALADIN', 'protection') == 1)
-  check('ap: hunters keep the guide\'s own Attack Power', ap('HUNTER', 'beast_mastery') == 1 and ap('HUNTER', 'survival') == 1)
+  check('ap: Agility gives Warriors none, Protection goes by Strength 1: 0.5', ap('WARRIOR', 'protection') == .5)
+  check('ap: Rogues, 1 per Agility: Agility\'s weight', ap('ROGUE', 'assassination') == 1 and ap('ROGUE', 'combat') == 1 and ap('ROGUE', 'subtlety') == 1)
+  check('ap: Feral, Strength 1 gives 2 AP: 0.5', ap('DRUID', 'feral') == 0.5)
+  check('ap: Retribution 0.5, Protection Paladin 0.25 per Strength', ap('PALADIN', 'retribution') == 0.5 and ap('PALADIN', 'protection') == 0.25)
+  check('ap: hunters keep the guide\'s own Attack Power', ap('HUNTER', 'beast_mastery') == 0.5 and ap('HUNTER', 'survival') == 0.5)
   check('ap: casters and healers get none', ap('SHAMAN', 'elemental') == nil and ap('PRIEST', 'holy') == nil and ap('MAGE', 'fire') == nil)
-  check('ap: a spec without Strength or Agility in its list gets none', ap('PALADIN', 'retribution_shock') == nil and ap('DRUID', 'feral_tank') == nil)
+  check('ap: Protection and Ret Shock derive AP from Strength', ap('PALADIN', 'retribution_shock') == 0.4 and ap('DRUID', 'feral_tank') == 0.25)
   check('ap: it follows the player\'s Strength', ap('SHAMAN', 'enhancement', {strength = 6}) == 3)
   check('ap: unless they set it themselves', ap('SHAMAN', 'enhancement', {strength = 6, attack_power = 4}) == 4 and ap('SHAMAN', 'enhancement', {attack_power = 0}) == nil)
-  check('ap: a score counts it', require('aux.core.stats').score({ITEM_MOD_ATTACK_POWER_SHORT = 20}, weights.weights(weights.spec('SHAMAN', 'enhancement'))) == 30)
+  check('ap: a score counts it', require('aux.core.stats').score({ITEM_MOD_ATTACK_POWER_SHORT = 20}, weights.weights(weights.spec('SHAMAN', 'enhancement'))) == 10)
+end)
+
+try('upgrades: spell power, weapon DPS split, and rating normalization', function()
+  local require = loadstring("select(2, ...) 'aux.test.upgrades_scoring'; return require")('auxForever', addon)
+  local weights, stats = require 'aux.core.weights', require 'aux.core.stats'
+  local saved_inv = G.GetInventoryItemLink
+  local saved_info = G.GetItemInfo
+  local saved_stats = C_Item.GetItemStats
+
+  -- 1. Combined ITEM_MOD_SPELL_POWER_SHORT counts for healers and does not double-count with spell_power
+  local resto = weights.weights(weights.spec('SHAMAN', 'restoration'))
+  check('spell power: Restoration Shaman counts combined Spell Power at healing weight (1.0)',
+    resto.ITEM_MOD_SPELL_POWER_SHORT == 1.0 and stats.score({ITEM_MOD_SPELL_POWER_SHORT = 20}, resto) == 20)
+  local holy_pal = weights.weights(weights.spec('PALADIN', 'holy'))
+  check('spell power: Holy Paladin counts combined Spell Power at 1.0 without double-counting',
+    holy_pal.ITEM_MOD_SPELL_POWER_SHORT == 1.0 and stats.score({ITEM_MOD_SPELL_POWER_SHORT = 15}, holy_pal) == 15)
+
+  -- 2. School spell damage scales with spell_power (including overrides) and caps multi-school items
+  local lock = weights.weights(weights.spec('WARLOCK', 'destruction'))
+  check('spell power: Destruction Warlock scores Shadow and Fire school bonuses',
+    math.abs(stats.score({ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * (1.1 * 0.8)) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * (1.1 * 0.7)) < 1e-9)
+  -- Multi-school cap: +34 Fire + +34 Shadow cannot exceed 34 * 1.1 (37.4)
+  check('spell power: multi-school bonus is capped at top single school times top spell weight',
+    math.abs(stats.score({ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = 34, ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * 1.1) < 1e-9)
+  local lock_custom = weights.weights(weights.spec('WARLOCK', 'affliction'), {spell_power = 2.0})
+  check('spell power: player spell_power override scales school bonus weights',
+    math.abs(lock_custom.ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT - 2.0) < 1e-9)
+
+  -- 3. Weapon DPS split: ranged vs melee MH vs off-hand 50%, plus dual-wield MH vs OH comparison
+  local arms = weights.weights(weights.spec('WARRIOR', 'arms'))
+  local blank_bow = {ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 40}
+  local stat_bow = {ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 10}
+  check('weapon dps: Warrior ranged stat-stick beats blank higher-DPS bow',
+    stats.score(stat_bow, arms, 'INVTYPE_RANGED') > stats.score(blank_bow, arms, 'INVTYPE_RANGED'))
+  local bm = weights.weights(weights.spec('HUNTER', 'beast_mastery'))
+  check('weapon dps: BM Hunter values ranged DPS (7.0) much higher than melee DPS (0.5)',
+    stats.score({ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 20}, bm, 'INVTYPE_RANGED') == 140
+    and stats.score({ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 20}, bm, 'INVTYPE_2HWEAPON') == 10)
+
+  local combat = weights.weights(weights.spec('ROGUE', 'combat'))
+  local items = {
+    mh_dagger = {{ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 30, ITEM_MOD_AGILITY_SHORT = 5}, 'INVTYPE_WEAPON'},
+    oh_dagger = {{ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 2}, 'INVTYPE_WEAPON'},
+  }
+  local worn = { [16] = 'mh_dagger', [17] = 'oh_dagger' }
+  G.GetInventoryItemLink = function(unit, slot) return unit == 'player' and worn[slot] or nil end
+  G.GetItemInfo = function(link) if items[link] then return link, link, 2, 40, 35, '', '', 1, items[link][2] end end
+  C_Item.GetItemStats = function(link) return items[link] and items[link][1] end
+  -- Candidate 24 DPS / 4 Agi: MH score = 24*6.5 + 4 = 160 (vs MH 200 -> -40); OH score = 24*3.25 + 4 = 82 (vs OH 34.5 -> +47.5)
+  local cmp = stats.compare({ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 24, ITEM_MOD_AGILITY_SHORT = 4}, 'INVTYPE_WEAPON', combat)
+  check('weapon dps: dual-wielding Rogue compares MH (100%) vs OH (50%) and picks the OH upgrade',
+    cmp and cmp.as_offhand == true and cmp.worn_link == 'oh_dagger' and math.abs(cmp.gain - (82 - (10 * 3.25 + 2))) < 1e-9)
+
+  -- 4. Combat rating normalization & Feral Tank armor scaling
+  check('ratings: 14 Crit Rating = 1% crit, 10 Hit Rating = 1% hit, 10 Armor Pen = 1% armorPen',
+    math.abs(stats.score({ITEM_MOD_CRIT_RATING_SHORT = 14}, arms) - 9.5) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_HIT_RATING_SHORT = 10}, arms) - 10.5) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT = 10}, arms) - 3.2) < 1e-9)
+  local prot = weights.weights(weights.spec('WARRIOR', 'protection_survival'))
+  check('ratings: 12 Dodge / 15 Parry / 5 Block each equal 1% avoidance (11)',
+    math.abs(stats.score({ITEM_MOD_DODGE_RATING_SHORT = 12}, prot) - 11) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_PARRY_RATING_SHORT = 15}, prot) - 11) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_BLOCK_RATING_SHORT = 5}, prot) - 11) < 1e-9)
+  local bear = weights.weights(weights.spec('DRUID', 'feral_tank'))
+  check('ratings: Feral Tank 300 Armor (24) does not drown out +20 Stamina +15 Defense (38)',
+    stats.score({RESISTANCE0_NAME = 300}, bear) == 24
+    and stats.score({ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 15}, bear) == 38)
+
+  G.GetInventoryItemLink = saved_inv
+  G.GetItemInfo = saved_info
+  C_Item.GetItemStats = saved_stats
 end)
 
 -- Outside review of 2026-11-10 (docs/reviews/2026-11-10-outside-review.md), 0.8.2.1

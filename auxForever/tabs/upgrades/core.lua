@@ -383,7 +383,7 @@ local function score(record, slot_set, w, counts, list)
     if not c then return true end
     if not c.ready then counts.worn_loading = true end
     if c.gain > 0 then
-        c.changes = stats.changes(item_stats, c.worn_link and stats.link_stats(c.worn_link), w)
+        c.changes = stats.changes(item_stats, c.worn_link and stats.link_stats(c.worn_link), w, location, c.as_offhand)
         c.per_gold = per_gold(c.gain, record.unit_buyout_price)
         record.upgrade = c
         tinsert(list, record)

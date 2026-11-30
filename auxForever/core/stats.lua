@@ -25,6 +25,16 @@ local MAIN_HAND, OFF_HAND = 16, 17
 -- what may sit in the off hand for a one-handed weapon to replace it: another weapon, not a
 -- shield or a held item
 local OFF_HAND_WEAPONS = {INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true}
+local RANGED_LOCATIONS = {INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true}
+local OFFHAND_LOCATIONS = {INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true}
+local SCHOOL_STATS = {
+    ITEM_MOD_ARCANE_SPELL_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_FROST_SPELL_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_HOLY_SPELL_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_NATURE_SPELL_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = true,
+}
 
 local function get_stats(link)
     -- Forever has C_Item.GetItemStats only, no global GetItemStats (BlizzardInterfaceResources, forever)
@@ -62,16 +72,46 @@ function M.key_stats(key)
     return stats
 end
 
--- an item's score: each stat times its weight
-function M.score(stats, weights)
-    local total = 0
-    for name, value in pairs(stats or {}) do
-        local weight = weights[name]
-        if weight and type(value) == 'number' then
-            total = total + value * weight
+local function effective_weight(name, weights, location, as_offhand)
+    if not weights then return 0 end
+    if name == 'ITEM_MOD_DAMAGE_PER_SECOND_SHORT' then
+        if RANGED_LOCATIONS[location] and weights._ranged_dps ~= nil then
+            return weights._ranged_dps
+        end
+        if as_offhand or location == 'INVTYPE_WEAPONOFFHAND' then
+            if weights._offhand_dps ~= nil then
+                return weights._offhand_dps
+            end
+            return (weights[name] or 0) * 0.5
         end
     end
-    return total
+    return weights[name] or 0
+end
+
+-- an item's score: each stat times its effective weight, with multi-school spell damage capped
+-- at the highest single-school bonus times the spec's top spell/school weight
+function M.score(stats, weights, location, as_offhand)
+    local total, school_total, top_school = 0, 0, 0
+    for name, value in pairs(stats or {}) do
+        if type(value) == 'number' then
+            local weight = effective_weight(name, weights, location, as_offhand)
+            if SCHOOL_STATS[name] then
+                school_total = school_total + value * weight
+                if value > top_school then top_school = value end
+            elseif weight ~= 0 then
+                total = total + value * weight
+            end
+        end
+    end
+    if school_total > 0 and weights then
+        local cap_weight = max(weights.ITEM_MOD_SPELL_POWER_SHORT or 0, weights.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT or 0)
+        for k in pairs(SCHOOL_STATS) do
+            if (weights[k] or 0) > cap_weight then cap_weight = weights[k] end
+        end
+        local cap = top_school * cap_weight
+        if school_total > cap then school_total = cap end
+    end
+    return total + school_total
 end
 
 local function equip_location(link)
@@ -82,7 +122,7 @@ local function worn_in(slot, weights)
     local link = GetInventoryItemLink('player', slot)
     if not link then return 0, nil, true end
     local stats = link_stats(link)
-    return score(stats, weights), link, stats ~= nil
+    return score(stats, weights, equip_location(link), slot == OFF_HAND), link, stats ~= nil
 end
 
 -- What an item of this equip location would replace, by score: the weaker of two rings or
@@ -116,17 +156,36 @@ function M.worn_score(location, weights)
 end
 
 -- How an item compares with what it would replace: its score, the worn score, the gain, and the
--- gain in percent of the worn score (nil when nothing is worn there)
+-- gain in percent of the worn score (nil when nothing is worn there). For a generic one-handed
+-- weapon while dual-wielding, evaluates main hand (100% DPS) vs off hand (50% DPS) and picks the
+-- better upgrade.
 function M.compare(stats, location, weights)
-    local own = score(stats, weights)
-    local worn, link, ready = worn_score(location, weights)
-    if not worn then return end
+    if not SLOTS[location] then return end
+    local own, worn, link, ready, as_offhand
+    if location == 'INVTYPE_WEAPON' and OFF_HAND_WEAPONS[equip_location(GetInventoryItemLink('player', OFF_HAND)) or ''] then
+        local mh_worn, mh_link, mh_ready = worn_in(MAIN_HAND, weights)
+        local oh_worn, oh_link, oh_ready = worn_in(OFF_HAND, weights)
+        local mh_own = score(stats, weights, location, false)
+        local oh_own = score(stats, weights, location, true)
+        ready = mh_ready and oh_ready
+        if (oh_own - oh_worn) > (mh_own - mh_worn) then
+            own, worn, link, as_offhand = oh_own, oh_worn, oh_link, true
+        else
+            own, worn, link, as_offhand = mh_own, mh_worn, mh_link, false
+        end
+    else
+        as_offhand = OFFHAND_LOCATIONS[location] == true
+        own = score(stats, weights, location, as_offhand)
+        worn, link, ready = worn_score(location, weights)
+        if not worn then return end
+    end
     local gain = own - worn
     return {
         score = own,
         worn = worn,
         worn_link = link,
         ready = ready,
+        as_offhand = as_offhand,
         gain = gain,
         percent = worn > 0 and gain / worn * 100 or nil,
     }
@@ -134,14 +193,14 @@ end
 
 -- The stats that differ between an item and the worn one, biggest weighted change first, for the
 -- Changes column: {name = 'ITEM_MOD_STRENGTH_SHORT', diff = 4}, ...
-function M.changes(stats, worn_stats, weights)
+function M.changes(stats, worn_stats, weights, location, as_offhand)
     local seen, list = {}, {}
     local function add(name)
         if seen[name] then return end
         seen[name] = true
         local diff = ((stats or {})[name] or 0) - ((worn_stats or {})[name] or 0)
         if diff ~= 0 then
-            tinsert(list, {name = name, diff = diff, weighted = diff * (weights[name] or 0)})
+            tinsert(list, {name = name, diff = diff, weighted = diff * effective_weight(name, weights, location, as_offhand)})
         end
     end
     for name in pairs(stats or {}) do add(name) end

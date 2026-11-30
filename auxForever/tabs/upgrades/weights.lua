@@ -36,7 +36,7 @@ intro:SetPoint('TOPLEFT', title, 'BOTTOMLEFT', 0, -8)
 intro:SetWidth(WIDTH - 2 * PAD)
 intro:SetWordWrap(true)
 intro:SetJustifyH('LEFT')
-intro:SetText('How much each stat is worth to a spec, per point. The Upgrades tab adds up an item\'s stats times these numbers. Your numbers show in gold and are kept for this character; an empty box or Reset brings back the guide\'s. 0 leaves a stat out.')
+intro:SetText('Point weights relative to your main stat (1.0). Hit, Crit, Haste, Expertise, Armor Pen, Dodge and Avoidance are per 1% (converted from ratings); off-hands use half of Weapon DPS; Spell Power counts for healing and matching schools. Your numbers show in gold; empty or Reset restores defaults, 0 disables.')
 gui.text_color(intro, aux.color.label.enabled)
 
 local spec_label = gui.label(popup, gui.font_size.small)
@@ -143,7 +143,7 @@ function M.refresh_weights()
         local color = own[box.stat] and aux.color.accent.text or aux.color.text.enabled
         box:SetTextColor(color())
     end
-    note:SetText('Guide: Icy Veins, WoW Forever, ' .. spec.name .. ' stat priority (icy-veins.com/wow-forever/' .. spec.page .. '-stat-priority). Its order became 1 point for the last stat up to ' .. #spec.priority .. ' for the first. Made for level 60; Forever\'s items may call for other numbers.')
+    note:SetText('Priority order: Icy Veins, WoW Forever, ' .. spec.name .. ' (icy-veins.com/wow-forever/' .. spec.page .. '-stat-priority). Calibrated relative to main stat 1.0 with Forever rating conversions; made for level 60, and you can tune any number above.')
     do (refresh or pass)() end
 end
 
