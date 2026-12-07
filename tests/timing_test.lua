@@ -367,8 +367,8 @@ return function(env)
   local function upgrades_setup(server)
     local up = module 'aux.tabs.upgrades'
     local bar = module 'aux.gui.buy_bar'
-    server.items[7001] = {name = 'Sword', commodity = false}
-    server.items[7002] = {name = 'Axe', commodity = false}
+    server.items[7001] = {name = 'Sword', commodity = false, requirement = 50}
+    server.items[7002] = {name = 'Axe', commodity = false, requirement = 50}
     server.listings[7001] = {{price = 15000, quantity = 1}, {price = 20000, quantity = 2}, {price = 25000, quantity = 1}}
     server.listings[7002] = {{price = 9000, quantity = 1}}
     server:install()
@@ -560,7 +560,7 @@ return function(env)
     -- saved for the account (Ben, 2026-11-17), only the numbers, with when they were read
     local ending_saved = aux.account_data.ending_stats
     local entry = ending_saved.entries and ending_saved.entries['7101:0:birchwood maul of the bear']
-    check('endings: saved in the account data, by item, item level and name', entry and entry.stats.ITEM_MOD_STRENGTH_SHORT == 5 and type(entry.at) == 'number' and ending_saved.build == '70862')
+    check('endings: saved in the account data, by item, item level and name', entry and entry.stats.ITEM_MOD_STRENGTH_SHORT == 5 and type(entry.at) == 'number')
     check('endings: two names saved', up.saved_stats_count() == 2)
 
     local function reads_on_search()
@@ -571,12 +571,11 @@ return function(env)
       for i = from + 1, #server.requests do if server.requests[i]:find('^search 7101') then n = n + 1 end end
       return n
     end
-    -- 30 days later, an entry is read again
-    entry.at = entry.at - up.MAX_AGE - 1
-    check('endings: one read 30 days ago is read again, the other kept', reads_on_search() == 1)
-    -- a patch (another build) reads them all again
+    -- entries do not expire automatically over time or across game builds
+    entry.at = entry.at - 365 * 24 * 3600
+    check('endings: old entries do not expire automatically', reads_on_search() == 0)
     build = '71000'
-    check('endings: after a patch all are read again', reads_on_search() == 2 and ending_saved.build == '71000')
+    check('endings: entries persist across a patch/build change', reads_on_search() == 0 and up.saved_stats_count() == 2)
     -- Settings: the count, and Clear
     local settings = module 'aux'
     settings.refresh_settings()
@@ -585,8 +584,7 @@ return function(env)
     check('endings: Clear empties them', up.saved_stats_count() == 0 and settings.endings_row.hint:GetText() == '0 endings saved')
     check('endings: and the next search reads them again', reads_on_search() == 2)
 
-    -- the lower edge (Ben, 2026-11-17): at level 60, endings of items under level 45 (25% below)
-    -- are not read; the item is still listed and scored on its plain stats, and counted
+    -- the lower edge: at level 60, items under level 45 (25% below) are excluded from search results and ending reads
     check('endings: the lower edge at level 60 is 45', up.ending_floor() == 45)
     up.set_spec('enhancement')
     server:ticks(5)
@@ -594,17 +592,16 @@ return function(env)
     server.listings[7102] = {{price = 500, quantity = 1, version = 21}, {price = 600, quantity = 1, version = 22}}
     local from = #server.requests
     up.search()
-    server:wait(function() return #up.results() == 5 and not up.state().scoring and not up.state().endings end, 200)
+    server:wait(function() return #up.results() == 3 and not up.state().scoring and not up.state().endings end, 200)
     local low_reads, low = 0, 0
     for i = from + 1, #server.requests do if server.requests[i]:find('^search 7102') then low_reads = low_reads + 1 end end
     for _, r in ipairs(up.results()) do
-      if r.item_id == 7102 then low = low + 1; check('endings: a low item is scored on its plain stats', r.below_floor and not r.base_only and r.upgrade.score == base) end
+      if r.item_id == 7102 then low = low + 1 end
     end
     check('endings: the endings of a level 44 item are not read', low_reads == 0)
-    check('endings: but both its versions are listed', low == 2)
-    check('endings: and counted for the status line', up.state().below_floor == 2 and up.state().floor == 45 and not up.state().base_only)
+    check('endings: and a level 44 item is excluded from results at level 60', low == 0 and #up.results() == 3)
     server.items[7102].requirement = 45
-    check('endings: an item at the edge is read', reads_on_search() == 0 and (function()
+    check('endings: an item at the edge is read and listed', reads_on_search() == 0 and #up.results() == 5 and (function()
       local n = 0
       for _, r in ipairs(up.results()) do if r.item_id == 7102 and not r.below_floor then n = n + 1 end end
       return n == 2
@@ -619,6 +616,97 @@ return function(env)
     G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant = saved[1], saved[2], saved[3]
     rawset(G.AuxTooltip, 'SetItemKey', saved[4]); rawset(G.AuxTooltip, 'GetItem', saved[5])
     aux.character_data.upgrades = saved_choice
+    server:restore()
+  end)
+
+  -- Upgrades search run immediately after Full scan must use the Full scan's pending ending links
+  -- (both not-yet-processed entries and entries waiting for GetItemStats to load) without sending AH requests.
+  try('timing: Upgrades search right after Full scan uses pending ending links without AH requests', function()
+    local server = new_server(env)
+    local up = module 'aux.tabs.upgrades'
+    local scan = module 'aux.core.scan'
+    server.items[7103] = {name = 'Birchwood Maul', commodity = false, level = 20, requirement = 50, versions = {[11] = 'of the Bear', [12] = 'of the Owl'}}
+    server.listings[7103] = {
+      {price = 900, quantity = 1, version = 11}, {price = 950, quantity = 1, version = 12},
+    }
+    server:install()
+    function server:key(id, version)
+      return {itemID = id, itemLevel = 20, itemSuffix = version or 0, battlePetSpeciesID = 0}
+    end
+    local saved = {
+      G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant,
+      rawget(G.AuxTooltip, 'SetItemKey'), rawget(G.AuxTooltip, 'GetItem'),
+      rawget(G.C_AuctionHouse, 'ReplicateItems'), rawget(G.C_AuctionHouse, 'GetNumReplicateItems'),
+      rawget(G.C_AuctionHouse, 'GetReplicateItemInfo'), rawget(G.C_AuctionHouse, 'GetReplicateItemLink'),
+    }
+    G.GetInventoryItemLink = function() end
+    local owl_ready_at = G.GetTime() + 0.3
+    G.C_Item.GetItemStats = function(link)
+      local s = {ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 3}
+      if link:find('of the Bear', 1, true) then s.ITEM_MOD_STRENGTH_SHORT = 5; s.ITEM_MOD_STAMINA_SHORT = 5; return s end
+      if link:find('of the Owl', 1, true) then
+        if G.GetTime() < owl_ready_at then return nil end
+        s.ITEM_MOD_INTELLECT_SHORT = 5; s.ITEM_MOD_SPIRIT_SHORT = 5; return s
+      end
+      if link:find('Oak Club', 1, true) then return s end
+      return s
+    end
+    G.C_Item.GetItemInfoInstant = function(id) return id, '', '', 'INVTYPE_2HWEAPON' end
+    rawset(G.AuxTooltip, 'SetItemKey', function() end)
+    rawset(G.AuxTooltip, 'GetItem', function() return 'x', 'plain maul' end)
+    -- Replicate list: 60 filler endings (so background save spans multiple frames) + 7103's two endings
+    local rep = {}
+    for i = 1, 60 do
+      table.insert(rep, {id = 7103, name = 'Birchwood Maul of Filler' .. i, version = 100 + i, buyout = 1000 + i})
+    end
+    table.insert(rep, {id = 7103, name = 'Birchwood Maul of the Bear', version = 11, buyout = 900})
+    table.insert(rep, {id = 7103, name = 'Birchwood Maul of the Owl', version = 12, buyout = 950})
+    rawset(G.C_AuctionHouse, 'ReplicateItems', function() end)
+    rawset(G.C_AuctionHouse, 'GetNumReplicateItems', function() return #rep end)
+    rawset(G.C_AuctionHouse, 'GetReplicateItemInfo', function(i)
+      local x = rep[i + 1]
+      return x.name, 1, 1, 2, true, 50, nil, 0, 0, x.buyout, 0, false, nil, 'Seller', nil, 0, x.id, true
+    end)
+    rawset(G.C_AuctionHouse, 'GetReplicateItemLink', function(i)
+      local x = rep[i + 1]
+      return '|cff1eff00|Hitem:' .. x.id .. '::::::::20:::::|h[' .. x.name .. ']|h|r'
+    end)
+
+    local saved_choice = aux.character_data.upgrades
+    aux.character_data.upgrades = {spec = 'enhancement', slot = 15}
+    aux.set_tab(3)
+    up.clear_saved_stats()
+
+    local full_done
+    scan.start{type = 'list', queries = {{blizzard_query = {}}}, get_all = true, quiet = true, on_complete = function() full_done = true end}
+    server:ticks(3)
+    env.fire('REPLICATE_ITEM_LIST_UPDATE')
+    server:wait(function() return full_done end, 100)
+    check('immediate search: Full scan completed', full_done == true)
+
+    -- Immediately press Search on Upgrades before the background coroutine finishes
+    local before = #server.requests
+    up.search()
+    local done = server:wait(function() return #up.results() == 2 and not up.state().searching and not up.state().reading_scan and not up.state().scoring and not up.state().endings end, 200)
+    check('immediate search: Upgrades search finishes', done)
+    local searches = 0
+    for i = before + 1, #server.requests do if server.requests[i]:find('^search 7103') then searches = searches + 1 end end
+    check('immediate search: sent zero AH search requests for Full scan endings', searches == 0)
+    local by_suffix = {}
+    for _, r in ipairs(up.results()) do by_suffix[r.browse_key.itemSuffix] = r end
+    local bear, owl = by_suffix[11], by_suffix[12]
+    local base = 3 * 7
+    check('immediate search: both endings scored with their suffix stats',
+      bear and owl and bear.upgrade.score > base and owl.upgrade.score > base and not bear.base_only and not owl.base_only)
+
+    aux.set_tab(1)
+    G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant = saved[1], saved[2], saved[3]
+    rawset(G.AuxTooltip, 'SetItemKey', saved[4]); rawset(G.AuxTooltip, 'GetItem', saved[5])
+    rawset(G.C_AuctionHouse, 'ReplicateItems', saved[6]); rawset(G.C_AuctionHouse, 'GetNumReplicateItems', saved[7])
+    rawset(G.C_AuctionHouse, 'GetReplicateItemInfo', saved[8]); rawset(G.C_AuctionHouse, 'GetReplicateItemLink', saved[9])
+    aux.character_data.upgrades = saved_choice
+    up.clear_saved_stats()
+    aux.account_data.replicate_time = 0
     server:restore()
   end)
 

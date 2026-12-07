@@ -149,8 +149,9 @@ end
 
 -- Code that wants every listing of a Full scan (the Upgrades tab's ending stats) registers
 -- f(record), called once per listing as it is read (keep it cheap: it runs tens of thousands of
--- times), and f() at the end of a scan that finished.
-local record_handlers, end_handlers = {}, {}
+-- times), f() before a scan starts reading, and f() at the end of a scan that finished.
+local start_handlers, record_handlers, end_handlers = {}, {}, {}
+function M.on_full_scan_start(f) tinsert(start_handlers, f) end
 function M.on_full_scan_record(f) tinsert(record_handlers, f) end
 function M.on_full_scan_end(f) tinsert(end_handlers, f) end
 
@@ -880,6 +881,7 @@ function replicate()
     end
     result.full.arriving = GetTime() - t_arriving
     result.full.auctions = count
+    for _, f in ipairs(start_handlers) do f() end
     local t_reading = GetTime()
 
     -- auxForever (0.5): each item's prices are gathered while the list is read and recorded once at
@@ -894,7 +896,7 @@ function replicate()
     local collector = history.new_collector()
     local on_auction, on_progress = state.params.on_auction, state.params.on_progress or pass
     local read = info.replicate_reader()
-    local pending, waiting, done = {}, {}, 0
+    local pending, waiting, requested, done = {}, {}, {}, 0
     -- Upgrades tab (search-upgrade-support): listings of gear with a random ending go to
     -- on_full_scan_record with what it reads (price key, link, item ID, name, item level). Only
     -- those listings get the extra item lookup; every other listing stays on the fast read.
@@ -903,8 +905,12 @@ function replicate()
     end
     local function hand_on_listing(key, item_id, link)
         if not link or strsub(key, -2) == ':0' then return end
-        -- the link's item level, as GetItemInfo gives it (no auction record: R-08)
+        -- the link's item level, as GetItemInfo gives it (no auction record: R-08); fall back to
+        -- the base item_id when the link itself has not loaded yet
         local _, _, _, item_level = GetItemInfo(link)
+        if (item_level or 0) <= 0 then
+            _, _, _, item_level = GetItemInfo(item_id)
+        end
         if (item_level or 0) <= 0 then item_level = nil end
         hand_on({price_key = key, link = link, item_id = item_id, item_level = item_level, name = strmatch(link, '|h%[(.-)%]|h')})
     end
@@ -937,7 +943,8 @@ function replicate()
         if first then
             pending[index] = item_id or true
             tinsert(waiting, index)
-            if item_id then
+            if item_id and not requested[item_id] then
+                requested[item_id] = true
                 info.request_item(item_id)
             end
         end
@@ -957,9 +964,20 @@ function replicate()
     result.full.reading = GetTime() - t_reading
     -- items the client had not cached yet
     local t1 = GetTime()
-    local at_index = 1
+    local at_index, next_rerequest = 1, 10
     while #waiting > 0 and GetTime() - t1 < 30 do
         aux.coro_wait()
+        local elapsed = GetTime() - t1
+        if elapsed >= next_rerequest and next_rerequest <= 20 then
+            next_rerequest = next_rerequest + 10
+            local wave = {}
+            for _, item_id in pairs(pending) do
+                if item_id ~= true and not wave[item_id] then
+                    wave[item_id] = true
+                    info.request_item(item_id)
+                end
+            end
+        end
         for i = 1, min(#waiting, 200) do
             if at_index > #waiting then
                 at_index = 1
@@ -980,8 +998,34 @@ function replicate()
         on_progress(done, count)
         check_aborted(scan_state)
     end
+    local rescued = 0
+    if #waiting > 0 and #record_handlers > 0 then
+        for i, index in ipairs(waiting) do
+            local link = C_AuctionHouse.GetReplicateItemLink(index)
+            if link then
+                local name = strmatch(link, '|h%[(.-)%]|h')
+                local item_id = pending[index]
+                if item_id == true or not item_id then
+                    item_id = tonumber(strmatch(link, 'item:(%d+)'))
+                end
+                if item_id and name and name ~= '' then
+                    local key = info.price_key(item_id, name)
+                    if strsub(key, -2) ~= ':0' then
+                        hand_on_listing(key, item_id, link)
+                        rescued = rescued + 1
+                    end
+                end
+            end
+            if aux.coro_due(i, 200) then
+                check_aborted(scan_state)
+                aux.coro_wait()
+            end
+        end
+    end
     result.full.items = GetTime() - t1
     result.full.recorded = done
+    result.full.unloaded = #waiting
+    result.full.rescued = rescued
     -- an item with auctions that never loaded was not seen completely: no market price for it
     for _, item_id in pairs(pending) do
         if item_id ~= true then
@@ -996,7 +1040,7 @@ function replicate()
     end or nil)
     check_aborted(scan_state)
     if state == scan_state then
-        for _, f in ipairs(end_handlers) do f() end
+        for _, f in ipairs(end_handlers) do f(result.full) end
     end
 end
 

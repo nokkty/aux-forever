@@ -293,6 +293,7 @@ local TIP = 'Tip: run a Full scan first (top right), then searches here are much
 
 function M.status_text(s, slot)
     if s.searching then return 'Searching ' .. slot.name .. '...' end
+    if s.reading_scan then return 'Reading item stats from Full scan...' end
     if s.endings then
         local text = format('Reading the stats of each ending (%d of %d)...', s.endings.done, s.endings.total)
         return full_scan_recent() and text or text .. ' A Full scan first skips this step'

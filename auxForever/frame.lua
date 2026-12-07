@@ -719,7 +719,7 @@ do
         -- Posting, Buying and General fill it.
         section(parent, right_x, y - 4, 'UPGRADES')
         local weights_row = row(parent, right_x, y - 20, 36, 'Stat weights', '',
-            {'How much each stat counts for each spec when the Upgrades tab looks for better gear. Kept for this character. Clear: the stats of "of the Bear" and other endings, read from auctions and kept so they are not read again, are read anew at the next search. They are also read anew after a game patch and after 30 days.'},
+            {'How much each stat counts for each spec when the Upgrades tab looks for better gear. Kept for this character. Clear: purges the saved stats of "of the Bear" and other endings so they are read anew at the next search. Saved ending stats do not expire automatically.'},
             'ANCHOR_LEFT')
         local weights_edit = gui.button(weights_row, gui.font_size.small)
         gui.set_size(weights_edit, 56, 24)

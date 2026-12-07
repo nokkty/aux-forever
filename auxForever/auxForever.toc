@@ -4,6 +4,7 @@
 ## Version: forever-0.9.1
 ## Notes: aux by shirsig, re-imagined by a fan
 ## SavedVariables: aux
+## OptionalDeps: Polestar
 
 libs\package.lua
 compat.lua
@@ -22,6 +23,7 @@ util\info.lua
 core\history.lua
 core\inventory.lua
 core\api.lua
+data\ending_stats.lua
 core\stats.lua
 core\weights.lua
 core\disenchant.lua

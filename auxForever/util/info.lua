@@ -302,6 +302,9 @@ function M.browse_record(result)
     if not name then return end
     learn_item(item_id)
     local key_info = C_AuctionHouse.GetItemKeyInfo(key)
+    if (key.itemSuffix or 0) ~= 0 and not (type(key_info) == 'table' and key_info.itemName and key_info.itemName ~= '') then
+        return
+    end
     local record = setmetatable({}, record_mt)
     record.fast = true
     record.browse_key = key

@@ -3291,13 +3291,131 @@ try('upgrades: a Full scan saves the stats of every ending', function()
   local found = up.record_stats(record)
   check('upgrades full scan: the tab uses them', found and found.ITEM_MOD_STRENGTH_SHORT == 5 and not record.base_only)
   -- the next Full scan refreshes them
-  bear.at = bear.at - up.MAX_AGE - 1
+  bear.at = bear.at - 60 * 24 * 3600
   full_scan()
   for _ = 1, 10 do tick() end
   check('upgrades full scan: the next scan refreshes them', entries['7201:20:oak club of the bear'].at > time() - 60)
 
   for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
   up.clear_saved_stats()
+  a.account_data.replicate_time = 0
+end)
+
+-- Full scan item-level fallback & abort cleanup for Upgrades ending_stats
+try('upgrades full scan: item level fallback and abort cleanup', function()
+  local scan = loadstring("select(2, ...) 'aux.core.scan'; return _M")('auxForever', addon)
+  local up = loadstring("select(2, ...) 'aux.tabs.upgrades'; return _M")('auxForever', addon)
+  local a = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local saved = {}
+  local function set(t, k, v) tinsert(saved, {t, k, rawget(t, k)}); rawset(t, k, v) end
+  local list = {
+    {id = 7202, name = 'Ash Club of the Bear', buyout = 1000},
+    {id = 7203, name = 'Ash Mace of the Owl', buyout = 1200},
+  }
+  local aborted_list = {
+    {id = 7204, name = 'Stale Club of the Whale', buyout = 500, ready = true},
+    {id = 7205, name = 'Unloaded Club of the Whale', buyout = 600, ready = false},
+  }
+  local active_list = aborted_list
+  local link_loaded = false
+  local function link_of(x) return '|cff1eff00|Hitem:' .. x.id .. '::::::::20:::::|h[' .. x.name .. ']|h|r' end
+  set(C_AuctionHouse, 'ReplicateItems', function() end)
+  set(C_AuctionHouse, 'GetNumReplicateItems', function() return #active_list end)
+  set(C_AuctionHouse, 'GetReplicateItemInfo', function(i) local x = active_list[i + 1]; return x.name, 1, 1, 2, true, 15, nil, 0, 0, x.buyout, 0, false, nil, 'Seller', nil, 0, x.id, x.ready ~= false end)
+  set(C_AuctionHouse, 'GetReplicateItemLink', function(i) return link_of(active_list[i + 1]) end)
+  set(G, 'GetItemInfo', function(x)
+    if type(x) == 'number' then
+      if x == 7202 then return 'Ash Club', '|cff1eff00|Hitem:7202::::::::20:::::|h[Ash Club]|h|r', 2, 20, 15, 'Weapon', 'Two-Handed Maces', 1, 'INVTYPE_2HWEAPON', 1, 1 end
+      if x == 7203 then return 'Ash Mace', '|cff1eff00|Hitem:7203::::::::0:::::|h[Ash Mace]|h|r', 2, 0, 15, 'Weapon', 'Two-Handed Maces', 1, 'INVTYPE_2HWEAPON', 1, 1 end
+      if x == 7204 then return 'Stale Club', '|cff1eff00|Hitem:7204::::::::20:::::|h[Stale Club]|h|r', 2, 20, 15, 'Weapon', 'Two-Handed Maces', 1, 'INVTYPE_2HWEAPON', 1, 1 end
+    end
+    if type(x) == 'string' then
+      if x:find('7202', 1, true) then return nil end -- uncached link during replicate
+      if x:find('7203', 1, true) and link_loaded then return 'Ash Mace of the Owl', x, 2, 22, 15, 'Weapon', 'Two-Handed Maces', 1, 'INVTYPE_2HWEAPON', 1, 1 end
+      if x:find('7204', 1, true) then return 'Stale Club of the Whale', x, 2, 20, 15, 'Weapon', 'Two-Handed Maces', 1, 'INVTYPE_2HWEAPON', 1, 1 end
+    end
+  end)
+  local owl_tries = 0
+  set(C_Item, 'GetItemStats', function(link)
+    if link:find('7202', 1, true) then return {ITEM_MOD_STRENGTH_SHORT = 4} end
+    if link:find('7204', 1, true) then return {ITEM_MOD_SPIRIT_SHORT = 4} end
+    if link:find('7203', 1, true) then
+      owl_tries = owl_tries + 1
+      if owl_tries == 1 then return nil end
+      link_loaded = true
+      return {ITEM_MOD_INTELLECT_SHORT = 4}
+    end
+  end)
+  up.clear_saved_stats()
+  -- 1) An aborted Full scan's records must not leak into the next Full scan
+  scan.start{type = 'list', queries = {{blizzard_query = {}}}, get_all = true, quiet = true}
+  for _ = 1, 5 do tick() end
+  fire('REPLICATE_ITEM_LIST_UPDATE')
+  for _ = 1, 30 do tick() end -- passes 2s arrival wait, records 7204 into scan_links, waits on 7205
+  scan.abort()
+  for _ = 1, 5 do tick() end
+  -- 2) Run real Full scan
+  active_list = list
+  local done
+  scan.start{type = 'list', queries = {{blizzard_query = {}}}, get_all = true, quiet = true, on_complete = function() done = true end}
+  for _ = 1, 10 do tick() end
+  fire('REPLICATE_ITEM_LIST_UPDATE')
+  for _ = 1, 80 do tick(); if done then break end end
+  for _ = 1, 30 do tick() end
+  local entries = a.account_data.ending_stats.entries
+  check('upgrades full scan: falls back to item_id itemLevel when link is uncached', entries['7202:20:ash club of the bear'] ~= nil and entries['7202:0:ash club of the bear'] == nil)
+  check('upgrades full scan: resolves :0: key once link loads on retry', entries['7203:22:ash mace of the owl'] ~= nil and entries['7203:0:ash mace of the owl'] == nil)
+  check('upgrades full scan: stale links cleared on next scan start', entries['7204:20:stale club of the whale'] == nil and entries['7204:0:stale club of the whale'] == nil)
+
+  for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+  up.clear_saved_stats()
+  a.account_data.replicate_time = 0
+end)
+
+try('upgrades full scan: rescues endings from waiting auctions with links', function()
+  local scan = loadstring("select(2, ...) 'aux.test.uprescue'; return require 'aux.core.scan'")('auxForever', addon)
+  local up = loadstring("select(2, ...) 'aux.tabs.upgrades'; return _M")('auxForever', addon)
+  local a = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local saved = {}
+  local function set(t, k, v) tinsert(saved, {t, k, rawget(t, k)}); rawset(t, k, v) end
+  local link_rescue = '|cff1eff00|Hitem:7210::::::::20:::::|h[Ash Club of Fiery Wrath]|h|r'
+  set(C_AuctionHouse, 'ReplicateItems', function() end)
+  set(C_AuctionHouse, 'GetNumReplicateItems', function() return 1 end)
+  set(C_AuctionHouse, 'GetReplicateItemInfo', function(i)
+    if i == 0 then
+      -- has_all_info stays false forever so the 30s waiting loop expires
+      return 'Ash Club of Fiery Wrath', 1, 1, 2, true, 15, nil, 0, 0, 1000, 0, false, nil, 'Seller', nil, 0, 7210, false
+    end
+  end)
+  set(C_AuctionHouse, 'GetReplicateItemLink', function(i)
+    if i == 0 then return link_rescue end
+  end)
+  set(G, 'GetItemInfo', function(x)
+    local id = type(x) == 'number' and x or tonumber(tostring(x):match('item:(%d+)'))
+    if id == 7210 then return 'Ash Club', '|cff1eff00|Hitem:7210::::::::20:::::|h[Ash Club]|h|r', 2, 20, 15, 'Weapon', 'Two-Handed Maces', 1, 'INVTYPE_2HWEAPON', 1, 1 end
+  end)
+  set(C_Item, 'GetItemStats', function(link)
+    if link == link_rescue then return {ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 11} end
+  end)
+  up.clear_saved_stats()
+  local done
+  scan.start{type = 'list', queries = {{blizzard_query = {}}}, get_all = true, quiet = true, on_complete = function() done = true end}
+  for _ = 1, 10 do tick() end
+  fire('REPLICATE_ITEM_LIST_UPDATE')
+  for _ = 1, 360 do tick(); if done then break end end
+  for _ = 1, 20 do tick() end
+  local entries = a.account_data.ending_stats.entries
+  local summary = a.account_data.ending_stats.last_full_scan
+  check('upgrades full scan rescue: scan completes after waiting timeout', done == true)
+  check('upgrades full scan rescue: saves ending stats from waiting link',
+    entries['7210:20:ash club of fiery wrath'] ~= nil
+    and entries['7210:20:ash club of fiery wrath'].stats.ITEM_MOD_FIRE_DAMAGE_DONE_SHORT == 11)
+  check('upgrades full scan rescue: records summary counts',
+    summary and summary.unloaded == 1 and summary.rescued == 1 and summary.saved >= 1)
+
+  for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+  up.clear_saved_stats()
+  a.account_data.ending_stats.last_full_scan = nil
   a.account_data.replicate_time = 0
 end)
 
@@ -5143,6 +5261,18 @@ try('0.8: gear versions', function()
   check('gear: an auction house version is keyed by its name', info.item_key_price_key({itemID = 4575, itemSuffix = 103}) == '4575:of arcane protection')
   check('gear: a version whose name has not loaded has no key yet', info.item_key_price_key({itemID = 4575, itemSuffix = 999}) == nil)
   check('gear: version 0 needs no name', info.item_key_price_key({itemID = 2589, itemSuffix = 0}) == '2589:0')
+  -- browse_record waits for GetItemKeyInfo on suffixed items so ending_key never misses ending_stats
+  local real_med_info = G.GetItemInfo
+  G.GetItemInfo = function(x)
+    if x == 4575 then return 'Medicine Staff', link('Medicine Staff'), 2, 24, 19, 'Weapon', 'Staves', 1, 'INVTYPE_2HWEAPON', 1, 100 end
+    return real_med_info(x)
+  end
+  check('gear: browse_record waits when suffixed GetItemKeyInfo is nil', info.browse_record({itemKey = {itemID = 4575, itemSuffix = 999, itemLevel = 24}, totalQuantity = 1, minPrice = 5000}) == nil)
+  local suffixed_row = info.browse_record({itemKey = {itemID = 4575, itemSuffix = 103, itemLevel = 24}, totalQuantity = 1, minPrice = 5000})
+  check('gear: browse_record succeeds once suffixed GetItemKeyInfo loads', suffixed_row ~= nil and suffixed_row.name == 'Medicine Staff of Arcane Protection')
+  local plain_row = info.browse_record({itemKey = {itemID = 4575, itemSuffix = 0, itemLevel = 24}, totalQuantity = 1, minPrice = 5000})
+  check('gear: browse_record still accepts unsuffixed rows without GetItemKeyInfo', plain_row ~= nil and plain_row.name == 'Medicine Staff')
+  G.GetItemInfo = real_med_info
   rawset(C_AuctionHouse, 'GetItemKeyInfo', real_key_info)
 
   -- the tooltip of each ending shows that ending's price (all three showed 1g 50s before)
@@ -6446,20 +6576,22 @@ try('upgrades tab: search, score and list upgrades', function()
 
   check('upgrades tab: tab 3, between Sniper and Post', aux_env.tab_info[2].name == 'Sniper' and aux_env.tab_info[3].name == 'Upgrades' and aux_env.tab_info[4].name == 'Post' and #aux_env.tab_info == 6)
 
-  -- every slot's search text is valid in aux's search language, with a category and "usable"
+  -- every slot's search text is valid in aux's search language, with a category, "usable", and the 25% level floor
   local bad = {}
   for _, slot in ipairs(up.SLOTS) do
-    local queries = filter_util.queries(up_env.filter_string(slot, 42))
+    local queries = filter_util.queries(up_env.filter_string(slot, 60))
     local ok = queries and #queries == #slot.searches
     for _, q in ipairs(queries or {}) do
       local b = q.blizzard_query
-      ok = ok and b and b.class and b.subclass and b.usable and b.max_level == 42 and b.min_level == 1
+      ok = ok and b and b.class and b.subclass and b.usable and b.max_level == 60 and b.min_level == 45
     end
     if not ok then tinsert(bad, slot.name) end
   end
   check('upgrades tab: every slot searches valid categories: ' .. table.concat(bad, ', '), #bad == 0 and #up.SLOTS == 16)
   local head = filter_util.queries(up_env.filter_string(up.SLOTS[1], 60))
   check('upgrades tab: armor slots search each armor type with its slot', #head == 4 and head[1].blizzard_query.slot ~= nil)
+  local explicit_low = filter_util.queries(up_env.filter_string(up.SLOTS[1], 42, 1))
+  check('upgrades tab: filter_string honors explicit min_level', explicit_low and explicit_low[1].blizzard_query.min_level == 1 and explicit_low[1].blizzard_query.max_level == 42)
 
   -- choices are saved for this character; the spec starts on the class's first
   local saved_upgrades = aux_env.character_data.upgrades
@@ -6498,15 +6630,16 @@ try('upgrades tab: search, score and list upgrades', function()
   rawset(scan_exports, 'start', function(p) params = p end)
   up.search()
   check('upgrades tab: a fast search of two-handers you can use', params and params.fast and #params.queries == 1 and params.queries[1].blizzard_query.usable)
-  local function row(id, name, price) return {item_id = id, name = name, browse_key = {itemID = id, itemLevel = 40, itemSuffix = 0}, unit_buyout_price = price, buyout_price = price, auction_count = 1, requirement = 40, search_signature = 'up' .. id, sale_status = 0} end
-  params.on_auction(row(101, 'Better Axe', 30000))
-  params.on_auction(row(102, 'Worse Axe', 10000))
-  params.on_auction(row(103, 'Dagger', 5000))
-  params.on_auction(row(104, 'Unloaded Maul', 9000))
+  local function row(id, name, price, req) return {item_id = id, name = name, browse_key = {itemID = id, itemLevel = 40, itemSuffix = 0}, unit_buyout_price = price, buyout_price = price, auction_count = 1, requirement = req or 50, search_signature = 'up' .. id, sale_status = 0} end
+  params.on_auction(row(101, 'Better Axe', 30000, 50))
+  params.on_auction(row(101, 'Low Better Axe', 10000, 20))
+  params.on_auction(row(102, 'Worse Axe', 10000, 50))
+  params.on_auction(row(103, 'Dagger', 5000, 50))
+  params.on_auction(row(104, 'Unloaded Maul', 9000, 50))
   params.on_complete()
   for _ = 1, 3 do tick() end
   local results = up.results()
-  check('upgrades tab: only what beats the worn item is listed', #results == 1 and results[1].name == 'Better Axe')
+  check('upgrades tab: only what beats the worn item (and meets the level floor) is listed', #results == 1 and results[1].name == 'Better Axe')
   local u = results[1] and results[1].upgrade
   check('upgrades tab: with its score and gain', u and math.abs(u.score - (19 * 1.0 + 32 * 7.0)) < 1e-9 and u.percent and u.percent > 0)
   local text = up.changes_text(u and u.changes)
@@ -6662,13 +6795,17 @@ try('upgrades: spell power, weapon DPS split, and rating normalization', functio
   local lock = weights.weights(weights.spec('WARLOCK', 'destruction'))
   check('spell power: Destruction Warlock scores Shadow and Fire school bonuses',
     math.abs(stats.score({ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * (1.1 * 0.8)) < 1e-9
-    and math.abs(stats.score({ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * (1.1 * 0.7)) < 1e-9)
+    and math.abs(stats.score({ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * (1.1 * 0.7)) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 34}, lock) - 34 * (1.1 * 0.8)) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 34}, lock) - 34 * (1.1 * 0.7)) < 1e-9)
   -- Multi-school cap: +34 Fire + +34 Shadow cannot exceed 34 * 1.1 (37.4)
   check('spell power: multi-school bonus is capped at top single school times top spell weight',
-    math.abs(stats.score({ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = 34, ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * 1.1) < 1e-9)
+    math.abs(stats.score({ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = 34, ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = 34}, lock) - 34 * 1.1) < 1e-9
+    and math.abs(stats.score({ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 34, ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 34}, lock) - 34 * 1.1) < 1e-9)
   local lock_custom = weights.weights(weights.spec('WARLOCK', 'affliction'), {spell_power = 2.0})
   check('spell power: player spell_power override scales school bonus weights',
-    math.abs(lock_custom.ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT - 2.0) < 1e-9)
+    math.abs(lock_custom.ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT - 2.0) < 1e-9
+    and math.abs(lock_custom.ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT - 2.0) < 1e-9)
 
   -- 3. Weapon DPS split: ranged vs melee MH vs off-hand 50%, plus dual-wield MH vs OH comparison
   local arms = weights.weights(weights.spec('WARRIOR', 'arms'))
@@ -6713,6 +6850,153 @@ try('upgrades: spell power, weapon DPS split, and rating normalization', functio
   G.GetInventoryItemLink = saved_inv
   G.GetItemInfo = saved_info
   C_Item.GetItemStats = saved_stats
+end)
+
+try('upgrades: Polestar.ItemDB integration', function()
+  local require = loadstring("select(2, ...) 'aux.test.polestar_db'; return require")('auxForever', addon)
+  local stats, weights = require 'aux.core.stats', require 'aux.core.weights'
+  local up = loadstring("select(2, ...) 'aux.tabs.upgrades'; return _M")('auxForever', addon)
+
+  local saved_polestar = G.Polestar
+  local saved_stats = C_Item.GetItemStats
+  local saved_instant = C_Item.GetItemInfoInstant
+  local tip = {}
+  for _, n in ipairs{'SetOwner', 'ClearLines', 'SetItemKey', 'GetItem', 'Hide'} do tip[n] = rawget(AuxTooltip, n) end
+
+  -- 1. Absent Polestar returns nil cleanly
+  G.Polestar = nil
+  check('polestar db: absent returns nil', stats.db_stats(873) == nil and stats.db_location(873) == nil)
+
+  -- 2. Mock Polestar.ItemDB with base items (combined sp/heal, unified crit/hit, ratings, school sp, dps)
+  local db_records = {
+    [873] = {
+      id = 873, inv = 17, ilvl = 40, req = 35, quality = 4, class = 2, subclass = 10,
+      stats = { int = 20, spi = 10, sp = 60, heal = 60, hit = 1.5, spellHit = 1.5, dps = 29.9 },
+    },
+    [888] = {
+      id = 888, inv = 10, ilvl = 27, req = 22, quality = 3, class = 4, subclass = 2,
+      stats = { str = 4, sta = 4, armor = 61, sp = 5, heal = 15, crit = 1, spellCrit = 2, dodge = 1, parry = 1, block = 2, mp5 = 3, spNature = 14 },
+    },
+    [7201] = {
+      id = 7201, inv = 17, ilvl = 20, req = 15, quality = 2, class = 2, subclass = 5,
+      stats = { dps = 12.5 },
+    },
+  }
+  G.Polestar = { ItemDB = { Get = function(id) return db_records[id] end } }
+
+  local tip_calls, client_calls = 0, 0
+  rawset(AuxTooltip, 'SetItemKey', function(_, id, level, suffix) tip_calls = tip_calls + 1; tip._last = {id, level, suffix} end)
+  rawset(AuxTooltip, 'GetItem', function()
+    if tip._last and tip._last[3] == 14320 then return 'Oak Club of the Bear', 'oak_bear' end
+  end)
+  C_Item.GetItemStats = function(link)
+    client_calls = client_calls + 1
+    if link == 'oak_bear' then return {ITEM_MOD_STRENGTH_SHORT = 6, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 12.5} end
+  end
+  C_Item.GetItemInfoInstant = function() return nil end
+
+  -- Plain item (itemSuffix = 0) skips AuxTooltip and C_Item.GetItemStats
+  local s873 = stats.key_stats{itemID = 873, itemLevel = 40, itemSuffix = 0}
+  check('polestar db: plain item resolves without tooltip or GetItemStats',
+    s873 ~= nil and tip_calls == 0 and client_calls == 0
+    and s873.ITEM_MOD_INTELLECT_SHORT == 20
+    and s873.ITEM_MOD_SPELL_POWER_SHORT == 60
+    and s873.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT == nil
+    and s873.ITEM_MOD_SPELL_HEALING_DONE_SHORT == nil
+    and s873.ITEM_MOD_HIT_RATING_SHORT == 15
+    and s873.ITEM_MOD_HIT_MELEE_RATING_SHORT == nil
+    and s873.ITEM_MOD_HIT_SPELL_RATING_SHORT == nil
+    and s873.ITEM_MOD_DAMAGE_PER_SECOND_SHORT == 29.9)
+
+  -- Split sp/heal, crit/spellCrit, defensive ratings, school sp, and equip location
+  local s888 = stats.db_stats(888)
+  check('polestar db: split spell power, crit, defensive ratings, and school damage convert cleanly',
+    s888.ITEM_MOD_SPELL_POWER_SHORT == 5
+    and s888.ITEM_MOD_SPELL_HEALING_DONE_SHORT == 10
+    and s888.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT == nil
+    and s888.ITEM_MOD_CRIT_RATING_SHORT == 14
+    and s888.ITEM_MOD_CRIT_SPELL_RATING_SHORT == 14
+    and s888.ITEM_MOD_DODGE_RATING_SHORT == 12
+    and s888.ITEM_MOD_PARRY_RATING_SHORT == 15
+    and s888.ITEM_MOD_BLOCK_RATING_SHORT == 10
+    and s888.ITEM_MOD_MANA_REGENERATION_SHORT == 3
+    and s888.ITEM_MOD_NATURE_SPELL_DAMAGE_DONE_SHORT == 14
+    and s888.RESISTANCE0_NAME == 61)
+  check('polestar db: db_location maps inv type', stats.db_location(873) == 'INVTYPE_2HWEAPON' and stats.db_location(888) == 'INVTYPE_HAND')
+
+  -- Score matches C_Item.GetItemStats representation
+  local resto = weights.weights(weights.spec('SHAMAN', 'restoration'))
+  local prot = weights.weights(weights.spec('WARRIOR', 'protection_survival'))
+  check('polestar db: restoration score does not double-count combined spell power',
+    math.abs(stats.score(s873, resto) - (60 * 1.0 + 20 * 0.9 + 10 * 0.45)) < 1e-9)
+  check('polestar db: dodge/parry/block ratings score 4% avoidance (44)',
+    math.abs(stats.score({
+      ITEM_MOD_DODGE_RATING_SHORT = s888.ITEM_MOD_DODGE_RATING_SHORT,
+      ITEM_MOD_PARRY_RATING_SHORT = s888.ITEM_MOD_PARRY_RATING_SHORT,
+      ITEM_MOD_BLOCK_RATING_SHORT = s888.ITEM_MOD_BLOCK_RATING_SHORT,
+    }, prot) - 44) < 1e-9)
+
+  -- Suffix item in key_stats still uses AuxTooltip (does not overwrite suffix with base DB stats)
+  local oak_suffix = stats.key_stats{itemID = 7201, itemLevel = 20, itemSuffix = 14320}
+  check('polestar db: suffix item in key_stats uses tooltip link',
+    tip_calls == 1 and oak_suffix and oak_suffix.ITEM_MOD_STRENGTH_SHORT == 6)
+
+  -- record_stats falls back to Polestar.ItemDB base stats for unread/below-floor endings without tooltip calls
+  tip_calls = 0
+  up.clear_saved_stats()
+  local rec_base = up.record_stats{
+    item_id = 7201, name = 'Oak Club of the Owl', requirement = 15,
+    browse_key = {itemID = 7201, itemLevel = 20, itemSuffix = 99999},
+  }
+  check('polestar db: record_stats uses DB base stats for uncached ending',
+    tip_calls == 0 and rec_base and rec_base.ITEM_MOD_DAMAGE_PER_SECOND_SHORT == 12.5)
+
+  G.Polestar = saved_polestar
+  C_Item.GetItemStats = saved_stats
+  C_Item.GetItemInfoInstant = saved_instant
+  for n, v in pairs(tip) do rawset(AuxTooltip, n, v) end
+  for _, n in ipairs{'SetOwner', 'ClearLines', 'SetItemKey', 'GetItem', 'Hide'} do if tip[n] == nil then rawset(AuxTooltip, n, nil) end end
+end)
+
+try('upgrades: shipped ending_stats seed DB', function()
+  local require = loadstring("select(2, ...) 'aux.test.seed_db'; return require")('auxForever', addon)
+  local stats = require 'aux.core.stats'
+  local up = loadstring("select(2, ...) 'aux.tabs.upgrades'; return _M")('auxForever', addon)
+  local a = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+
+  check('seed db: ships over 37000 endings', stats.seed_ending_count() > 37000)
+
+  local shoulders = stats.seed_ending_stats(15116, 26, 'Rigid Shoulders of Arcane Wrath')
+  check('seed db: decodes Forever school damage ending case-insensitively',
+    shoulders ~= nil and shoulders.RESISTANCE0_NAME == 65 and shoulders.ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT == 10)
+
+  local chest = stats.seed_ending_stats(10246, 65, "Master's Vest of Fiery Wrath")
+  check('seed db: decodes newly merged chest ending cleanly',
+    chest ~= nil and chest.ITEM_MOD_FIRE_DAMAGE_DONE_SHORT == 41 and chest.RESISTANCE0_NAME == 83)
+
+  local legguards = stats.seed_ending_stats(15503, 22, "Outrunner's Legguards of Strength")
+  check('seed db: decodes multi-word apostrophe item cleanly',
+    legguards ~= nil and legguards.ITEM_MOD_STRENGTH_SHORT == 7 and legguards.RESISTANCE0_NAME == 152)
+
+  -- record_stats resolves shipped ending without marking base_only
+  up.clear_saved_stats()
+  local rec = {
+    item_id = 15116, name = 'Rigid Shoulders of Arcane Wrath', requirement = 21,
+    browse_key = {itemID = 15116, itemLevel = 26, itemSuffix = 12345},
+  }
+  local got = up.record_stats(rec)
+  check('seed db: record_stats uses shipped DB without base_only',
+    got == shoulders and not rec.base_only and not rec.below_floor)
+
+  -- account_data.ending_stats overrides shipped DB when present
+  a.account_data.ending_stats.entries['15116:26:rigid shoulders of arcane wrath'] = {
+    at = time(),
+    stats = {RESISTANCE0_NAME = 99, ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 15},
+  }
+  local overridden = up.record_stats(rec)
+  check('seed db: saved account_data overrides shipped DB',
+    overridden and overridden.RESISTANCE0_NAME == 99 and overridden.ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT == 15)
+  up.clear_saved_stats()
 end)
 
 -- Outside review of 2026-11-10 (docs/reviews/2026-11-10-outside-review.md), 0.8.2.1

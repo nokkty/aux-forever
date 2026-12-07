@@ -34,7 +34,162 @@ local SCHOOL_STATS = {
     ITEM_MOD_HOLY_SPELL_DAMAGE_DONE_SHORT = true,
     ITEM_MOD_NATURE_SPELL_DAMAGE_DONE_SHORT = true,
     ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_FROST_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = true,
+    ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = true,
 }
+
+-- Shipped Full-scan ending_stats seed DB (data/ending_stats.lua), parsed lazily per itemID:ilvl group.
+local seed_db = require 'aux.data.ending_stats'
+local seed_cache = {}
+
+local function parse_seed_group(group_key)
+    local cached = seed_cache[group_key]
+    if cached ~= nil then return cached or nil end
+    local packed = seed_db and seed_db.ITEMS and seed_db.ITEMS[group_key]
+    if type(packed) ~= 'string' then
+        seed_cache[group_key] = false
+        return nil
+    end
+    local keys = seed_db.KEYS or {}
+    local tab = packed:find('\t', 1, true)
+    if not tab then
+        seed_cache[group_key] = false
+        return nil
+    end
+    local lcp = packed:sub(1, tab - 1)
+    local rest = packed:sub(tab + 1)
+    local group = {}
+    for rec in rest:gmatch('[^;]+') do
+        local suf, stats_str = rec:match('^([^|]*)|(.*)$')
+        if suf then
+            local entry = {}
+            for code, val in stats_str:gmatch('(%d+)=([%-%.%d]+)') do
+                local key = keys[tonumber(code)]
+                local num = tonumber(val)
+                if key and num then
+                    entry[key] = num
+                end
+            end
+            group[lcp .. suf] = entry
+        end
+    end
+    seed_cache[group_key] = group
+    return group
+end
+
+function M.seed_ending_stats(item_id, item_level, name)
+    if not item_id or not name or name == '' then return nil end
+    local group = parse_seed_group(item_id .. ':' .. (item_level or 0))
+    return group and group[strlower(name)] or nil
+end
+
+function M.seed_ending_count()
+    return seed_db and seed_db.count or 0
+end
+
+-- Optional offline item database (Polestar_ItemDB via Polestar.ItemDB): base item stats and
+-- equip locations without waiting on client item caching or AuxTooltip:SetItemKey.
+local INV_LOCATIONS = {
+    [1] = 'INVTYPE_HEAD', [2] = 'INVTYPE_NECK', [3] = 'INVTYPE_SHOULDER', [5] = 'INVTYPE_CHEST',
+    [6] = 'INVTYPE_WAIST', [7] = 'INVTYPE_LEGS', [8] = 'INVTYPE_FEET', [9] = 'INVTYPE_WRIST',
+    [10] = 'INVTYPE_HAND', [11] = 'INVTYPE_FINGER', [12] = 'INVTYPE_TRINKET', [13] = 'INVTYPE_WEAPON',
+    [14] = 'INVTYPE_SHIELD', [15] = 'INVTYPE_RANGED', [16] = 'INVTYPE_CLOAK', [17] = 'INVTYPE_2HWEAPON',
+    [20] = 'INVTYPE_ROBE', [21] = 'INVTYPE_WEAPONMAINHAND', [22] = 'INVTYPE_WEAPONOFFHAND',
+    [23] = 'INVTYPE_HOLDABLE', [25] = 'INVTYPE_THROWN', [26] = 'INVTYPE_RANGEDRIGHT', [28] = 'INVTYPE_RELIC',
+}
+
+local POLESTAR_FLAT = {
+    str = 'ITEM_MOD_STRENGTH_SHORT',
+    agi = 'ITEM_MOD_AGILITY_SHORT',
+    sta = 'ITEM_MOD_STAMINA_SHORT',
+    int = 'ITEM_MOD_INTELLECT_SHORT',
+    spi = 'ITEM_MOD_SPIRIT_SHORT',
+    armor = 'RESISTANCE0_NAME',
+    dps = 'ITEM_MOD_DAMAGE_PER_SECOND_SHORT',
+    ap = 'ITEM_MOD_ATTACK_POWER_SHORT',
+    rap = 'ITEM_MOD_RANGED_ATTACK_POWER_SHORT',
+    defense = 'ITEM_MOD_DEFENSE_SKILL_RATING_SHORT',
+    mp5 = 'ITEM_MOD_MANA_REGENERATION_SHORT',
+    hp5 = 'ITEM_MOD_HEALTH_REGEN_SHORT',
+    blockValue = 'ITEM_MOD_BLOCK_VALUE_SHORT',
+    spellPierce = 'ITEM_MOD_SPELL_PENETRATION_SHORT',
+    spArcane = 'ITEM_MOD_ARCANE_SPELL_DAMAGE_DONE_SHORT',
+    spFire = 'ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT',
+    spFrost = 'ITEM_MOD_FROST_SPELL_DAMAGE_DONE_SHORT',
+    spHoly = 'ITEM_MOD_HOLY_SPELL_DAMAGE_DONE_SHORT',
+    spNature = 'ITEM_MOD_NATURE_SPELL_DAMAGE_DONE_SHORT',
+    spShadow = 'ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT',
+}
+
+local POLESTAR_RATINGS = {
+    dodge = {'ITEM_MOD_DODGE_RATING_SHORT', 12},
+    parry = {'ITEM_MOD_PARRY_RATING_SHORT', 15},
+    block = {'ITEM_MOD_BLOCK_RATING_SHORT', 5},
+    haste = {'ITEM_MOD_HASTE_RATING_SHORT', 10},
+    expertise = {'ITEM_MOD_EXPERTISE_RATING_SHORT', 10},
+    armorPen = {'ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT', 10},
+}
+
+local db_cache = setmetatable({}, {__mode = 'k'})
+
+local function polestar_record(item_id)
+    local P = _G.Polestar
+    local db = type(P) == 'table' and P.ItemDB
+    if type(db) ~= 'table' or type(db.Get) ~= 'function' or not item_id then return end
+    local ok, rec = pcall(db.Get, item_id)
+    if ok and type(rec) == 'table' then return rec end
+end
+
+local function add_paired(out, a, b, common_key, a_key, b_key, scale)
+    a, b = a or 0, b or 0
+    if a > 0 and b > 0 then
+        local common = min(a, b)
+        out[common_key] = common * scale
+        if a > common then out[a_key] = (a - common) * scale end
+        if b > common then out[b_key] = (b - common) * scale end
+    else
+        if a ~= 0 then out[a_key] = a * scale end
+        if b ~= 0 then out[b_key] = b * scale end
+    end
+end
+
+local function convert_polestar_stats(rec)
+    local cached = db_cache[rec]
+    if cached then return cached end
+    local src = rec.stats
+    if type(src) ~= 'table' then return end
+    local out = {}
+    for k, v in pairs(src) do
+        if type(v) == 'number' and v ~= 0 then
+            local flat = POLESTAR_FLAT[k]
+            if flat then
+                out[flat] = v
+            else
+                local rating = POLESTAR_RATINGS[k]
+                if rating then out[rating[1]] = v * rating[2] end
+            end
+        end
+    end
+    add_paired(out, src.sp, src.heal, 'ITEM_MOD_SPELL_POWER_SHORT', 'ITEM_MOD_SPELL_DAMAGE_DONE_SHORT', 'ITEM_MOD_SPELL_HEALING_DONE_SHORT', 1)
+    add_paired(out, src.crit, src.spellCrit, 'ITEM_MOD_CRIT_RATING_SHORT', 'ITEM_MOD_CRIT_MELEE_RATING_SHORT', 'ITEM_MOD_CRIT_SPELL_RATING_SHORT', 14)
+    add_paired(out, src.hit, src.spellHit, 'ITEM_MOD_HIT_RATING_SHORT', 'ITEM_MOD_HIT_MELEE_RATING_SHORT', 'ITEM_MOD_HIT_SPELL_RATING_SHORT', 10)
+    db_cache[rec] = out
+    return out
+end
+
+function M.db_stats(item_id)
+    local rec = polestar_record(item_id)
+    return rec and convert_polestar_stats(rec) or nil
+end
+
+function M.db_location(item_id)
+    local rec = polestar_record(item_id)
+    return rec and INV_LOCATIONS[rec.inv] or nil
+end
 
 local function get_stats(link)
     -- Forever has C_Item.GetItemStats only, no global GetItemStats (BlizzardInterfaceResources, forever)
@@ -56,20 +211,31 @@ function M.link_stats(link)
 end
 
 -- the stats of an auction house item key (one version of an item, its ending included), read once
--- per version; nil while the game has not loaded it (ask again later, it is not remembered)
+-- per version; nil while the game has not loaded it (ask again later, it is not remembered).
+-- Plain items (no ending) read from Polestar.ItemDB first when available.
 local key_cache = {}
 function M.key_stats(key)
-    if not key or not AuxTooltip.SetItemKey then return end
-    local id = key.itemID .. ':' .. (key.itemLevel or 0) .. ':' .. (key.itemSuffix or 0)
+    if not key then return end
+    local suffix = key.itemSuffix or 0
+    local from_db
+    if suffix == 0 then
+        from_db = db_stats(key.itemID)
+        if from_db and next(from_db) ~= nil then return from_db end
+    end
+    if not AuxTooltip.SetItemKey then return from_db end
+    local id = key.itemID .. ':' .. (key.itemLevel or 0) .. ':' .. suffix
     if key_cache[id] then return key_cache[id] end
     AuxTooltip:SetOwner(UIParent, 'ANCHOR_NONE')
     AuxTooltip:ClearLines()
-    AuxTooltip:SetItemKey(key.itemID, key.itemLevel or 0, key.itemSuffix or 0, 0)
+    AuxTooltip:SetItemKey(key.itemID, key.itemLevel or 0, suffix, 0)
     local _, link = AuxTooltip:GetItem()
     AuxTooltip:Hide()
     local stats = get_stats(link)
-    key_cache[id] = stats
-    return stats
+    if stats then
+        key_cache[id] = stats
+        return stats
+    end
+    return from_db
 end
 
 local function effective_weight(name, weights, location, as_offhand)

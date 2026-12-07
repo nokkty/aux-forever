@@ -85,12 +85,12 @@ M.RATING_DIVISORS = {
 }
 
 M.SCHOOL_KEYS = {
-    arcane = 'ITEM_MOD_ARCANE_SPELL_DAMAGE_DONE_SHORT',
-    fire = 'ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT',
-    frost = 'ITEM_MOD_FROST_SPELL_DAMAGE_DONE_SHORT',
-    holy = 'ITEM_MOD_HOLY_SPELL_DAMAGE_DONE_SHORT',
-    nature = 'ITEM_MOD_NATURE_SPELL_DAMAGE_DONE_SHORT',
-    shadow = 'ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT',
+    arcane = {'ITEM_MOD_ARCANE_SPELL_DAMAGE_DONE_SHORT', 'ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT'},
+    fire = {'ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT', 'ITEM_MOD_FIRE_DAMAGE_DONE_SHORT'},
+    frost = {'ITEM_MOD_FROST_SPELL_DAMAGE_DONE_SHORT', 'ITEM_MOD_FROST_DAMAGE_DONE_SHORT'},
+    holy = {'ITEM_MOD_HOLY_SPELL_DAMAGE_DONE_SHORT', 'ITEM_MOD_HOLY_DAMAGE_DONE_SHORT'},
+    nature = {'ITEM_MOD_NATURE_SPELL_DAMAGE_DONE_SHORT', 'ITEM_MOD_NATURE_DAMAGE_DONE_SHORT'},
+    shadow = {'ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT', 'ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT'},
 }
 
 -- ap: how much Attack Power one point of a stat gives this spec, from its guide's own words (Icy
@@ -293,8 +293,7 @@ function M.weights(s, overrides)
     weights._offhand_dps = (r.weapon_dps or 0) * OFFHAND_DPS
     if s.schools and (r.spell_power or 0) > 0 then
         for school, share in pairs(s.schools) do
-            local key = SCHOOL_KEYS[school]
-            if key then
+            for _, key in ipairs(SCHOOL_KEYS[school] or {}) do
                 weights[key] = max(weights[key] or 0, r.spell_power * share)
             end
         end

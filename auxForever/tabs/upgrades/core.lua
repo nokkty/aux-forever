@@ -133,11 +133,12 @@ function M.set_extra(index)
     if EXTRA_LEVELS[index] then saved().extra = index; changed() end
 end
 
--- the search text for a slot, up to a level: one query per category, joined by ";"
-function M.filter_string(slot, max_level)
+-- the search text for a slot, from the level floor up to max_level: one query per category, joined by ";"
+function M.filter_string(slot, max_level, min_level)
+    local floor_level = min(max_level, max(1, min_level or ending_floor()))
     local parts = {}
     for _, search in ipairs(slot.searches) do
-        tinsert(parts, search .. '/usable/1/' .. max_level)
+        tinsert(parts, search .. '/usable/' .. floor_level .. '/' .. max_level)
     end
     return table.concat(parts, ';')
 end
@@ -145,7 +146,10 @@ end
 local function equip_location(item_id)
     local get = C_Item and C_Item.GetItemInfoInstant -- Forever has no global GetItemInfoInstant
     local location = get and select(4, get(item_id))
-    return type(location) == 'string' and location ~= '' and location or nil
+    if type(location) == 'string' and location ~= '' then
+        return location
+    end
+    return stats.db_location(item_id)
 end
 
 -- score points gained for each gold of the price; nil without a buyout price
@@ -171,30 +175,22 @@ end
 --
 -- Saved (Ben, 2026-11-17: "so they don't have to be looked up"), for the account, in
 -- account_data.ending_stats: an ending's stats on one item at one item level do not change, so one
--- read lasts. Blizzard may change item stats, so they are read again
---   - all of them when the game's build changes (a patch: GetBuildInfo),
---   - each one 30 days after it was read (a server-side fix that keeps the build),
---   - all of them when the player presses Clear in Settings (Upgrades, Saved item stats).
+-- read lasts. Kept until the player presses Clear in Settings (Upgrades).
 -- Only stats that were read are saved; an ending that could not be read is tried at the next search.
 local STORE_FORMAT = 1 -- raise it when what is saved changes: the old entries are dropped
-M.MAX_AGE = 30 * 24 * 3600
 
-local function game_build()
-    return GetBuildInfo and tostring(select(2, GetBuildInfo()) or '') or ''
-end
-
--- the saved entries, emptied when the format or the game's build changed: key -> {at = time, stats}
+-- the saved entries, kept across builds and time until cleared: key -> {at = time, stats}
 local function store()
     local saved = aux.account_data.ending_stats
-    if saved.format ~= STORE_FORMAT or saved.build ~= game_build() or type(saved.entries) ~= 'table' then
-        saved.format, saved.build, saved.entries = STORE_FORMAT, game_build(), {}
+    if saved.format ~= STORE_FORMAT or type(saved.entries) ~= 'table' then
+        saved.format, saved.entries = STORE_FORMAT, {}
     end
     return saved.entries
 end
 
 local function saved_stats(key)
     local entry = store()[key]
-    if entry and type(entry.stats) == 'table' and time() - (entry.at or 0) < MAX_AGE then
+    if entry and type(entry.stats) == 'table' then
         return entry.stats
     end
 end
@@ -223,14 +219,10 @@ local function has_ending(record)
     return record.browse_key and (record.browse_key.itemSuffix or 0) ~= 0
 end
 
--- The lower edge for reading endings (Ben, 2026-11-17). The search has no lower level (required
--- level 1 up to the player's), so at level 60 the first search of a slot would read an auction of
--- every ending from level 1 up: hundreds of requests, mostly for gear far below the player's.
--- Endings of items whose required level is more than ENDING_SHARE_BELOW (25%) under the player's
--- are not read (Ben: a share, not a fixed number of levels): at 60 endings are read from level 45
--- up, at 20 from 15 up. Those items are still listed and scored, on their plain stats (or an
--- ending's stats saved earlier), and the status line counts them. Nothing is hidden; only the
--- extra requests are skipped.
+-- The lower edge for Upgrades searches and ending reads (Ben, 2026-11-17). Searching from
+-- level 1 up to the player's level includes and reads gear far below the player's. Items whose
+-- required level is more than ENDING_SHARE_BELOW (25%) under the player's (45+ at level 60, 15+
+-- at level 20) are excluded from the search query, ending reads, and the scored upgrade list.
 M.ENDING_SHARE_BELOW = .25
 
 function M.ending_floor()
@@ -260,11 +252,30 @@ end
 M.FULL_SCAN_PER_FRAME = 50
 M.FULL_SCAN_RETRIES = 5
 M.FULL_SCAN_RETRY_SECONDS = 1
+M.FULL_SCAN_WAIT_SECONDS = 2
+M.FULL_SCAN_WAIT_STEP = .25
 local scan_links = {}
+local pending_links
+local scan_save_gen = 0
 
 local function full_scan_key(record)
     return record.item_id .. ':' .. (record.item_level or 0) .. ':' .. strlower(record.name or '')
 end
+
+local function resolve_key(key, link)
+    local item_id, name = strmatch(key, '^(%d+):0:(.*)$')
+    if item_id then
+        local _, _, _, item_level = GetItemInfo(link)
+        if type(item_level) == 'number' and item_level > 0 then
+            return item_id .. ':' .. item_level .. ':' .. name
+        end
+    end
+    return key
+end
+
+scan.on_full_scan_start(function()
+    scan_links = {}
+end)
 
 scan.on_full_scan_record(function(record)
     local key = record.price_key
@@ -273,99 +284,224 @@ scan.on_full_scan_record(function(record)
     if not scan_links[key] then scan_links[key] = record.link end
 end)
 
-scan.on_full_scan_end(function()
+scan.on_full_scan_end(function(full)
     local links = scan_links
     scan_links = {}
-    if not next(links) then return end
+    local total = 0
+    for _ in pairs(links) do total = total + 1 end
+    if total == 0 then
+        store()
+        aux.account_data.ending_stats.last_full_scan = {
+            at = time(),
+            total = 0,
+            saved = 0,
+            retried = 0,
+            missed = 0,
+            unloaded = full and full.unloaded or 0,
+            rescued = full and full.rescued or 0,
+        }
+        return
+    end
+    scan_save_gen = scan_save_gen + 1
+    local mine = scan_save_gen
+    pending_links = links
     aux.coro_thread(function()
         -- one pass over the names; a name the game gave no stats for is kept for the next pass
         local function pass(list)
-            local missed, n = {}, 0
+            local missed, requested, saved_n, missed_n, n = {}, {}, 0, 0, 0
             for key, link in pairs(list) do
-                local item_stats = stats.read_link_stats(link)
-                if item_stats then
-                    save_stats(key, item_stats)
-                else
-                    missed[key] = link
-                    GetItemInfo(link) -- asks the game to load it [Outside: how the modern client loads items]
+                if mine ~= scan_save_gen then return end
+                if pending_links and pending_links[key] then
+                    local item_stats = stats.read_link_stats(link)
+                    if item_stats then
+                        save_stats(resolve_key(key, link), item_stats)
+                        pending_links[key] = nil
+                        saved_n = saved_n + 1
+                    else
+                        missed[key] = link
+                        missed_n = missed_n + 1
+                        GetItemInfo(link) -- asks the game to load it [Outside: how the modern client loads items]
+                        local id = tonumber(strmatch(key, '^(%d+):'))
+                        if id and not requested[id] and C_Item and C_Item.RequestLoadItemDataByID then
+                            requested[id] = true
+                            C_Item.RequestLoadItemDataByID(id)
+                        end
+                    end
+                    n = n + 1
+                    if aux.coro_due(n, FULL_SCAN_PER_FRAME) then aux.coro_wait() end
                 end
-                n = n + 1
-                if n % FULL_SCAN_PER_FRAME == 0 then aux.coro_wait() end
             end
-            return missed
+            return missed, saved_n, missed_n
         end
         -- Ben's first Full scan (2026-11-17, E17): 21 of 11,375 names got no stats on the first
         -- pass, then cost a request each on the tab. They are tried again every second, 5 times.
-        local missed = pass(links)
+        local missed, saved_first, still_missed = pass(links)
+        if mine ~= scan_save_gen then return end
+        local saved_retry = 0
+        pending_links = next(missed) and missed or nil
         for _ = 1, FULL_SCAN_RETRIES do
-            if not next(missed) then return end
+            if mine ~= scan_save_gen then return end
+            if not pending_links then break end
             local t0 = GetTime()
-            while GetTime() - t0 < FULL_SCAN_RETRY_SECONDS do aux.coro_wait() end
-            missed = pass(missed)
+            while GetTime() - t0 < FULL_SCAN_RETRY_SECONDS do
+                aux.coro_wait()
+                if mine ~= scan_save_gen then return end
+            end
+            if not pending_links then break end
+            local next_missed, got, left = pass(pending_links)
+            if mine ~= scan_save_gen then return end
+            saved_retry = saved_retry + got
+            still_missed = left
+            missed = next_missed
+            pending_links = next(missed) and missed or nil
+        end
+        if mine == scan_save_gen then
+            pending_links = nil
+            store()
+            aux.account_data.ending_stats.last_full_scan = {
+                at = time(),
+                total = total,
+                saved = saved_first,
+                retried = saved_retry,
+                missed = still_missed,
+                unloaded = full and full.unloaded or 0,
+                rescued = full and full.rescued or 0,
+            }
         end
     end)
 end)
+
+local function known_ending_stats(record)
+    local own = saved_stats(ending_key(record))
+    if own then return own end
+    local bk = record.browse_key
+    local ilvl = bk and bk.itemLevel or record.item_level or 0
+    local seed = stats.seed_ending_stats(record.item_id, ilvl, record.name)
+    if seed then return seed end
+    if bk and (bk.itemLevel or 0) == 0 and (record.item_level or 0) > 0 then
+        return stats.seed_ending_stats(record.item_id, record.item_level, record.name)
+    end
+end
 
 -- the stats to score a record with; nil while the game has not loaded it. An ending whose auction
 -- could not be read is scored without it (record.base_only), and so is one below the lower edge
 -- (record.below_floor); the status line counts both.
 function M.record_stats(record)
     if has_ending(record) then
-        local own = saved_stats(ending_key(record))
+        local own = known_ending_stats(record)
         record.base_only, record.below_floor = nil, nil
         if own then return own end
         if below_floor(record) then record.below_floor = true else record.base_only = true end
+        local base = stats.db_stats(record.item_id)
+        if base and next(base) ~= nil then return base end
     end
     return stats.key_stats(record.browse_key)
 end
 
+local function take_pending_link(record, name)
+    if not pending_links then return end
+    local link = pending_links[name]
+    if link then return link, name end
+    local zero = record.item_id .. ':0:' .. strlower(record.name or '')
+    link = pending_links[zero]
+    if link then return link, zero end
+end
+
 -- Reads one auction of each ending name of the slot not read yet, then calls done. A newer search
--- ends it (scan.start stops a running scan).
+-- ends it (scan.start stops a running scan). Any ending already seen in the latest Full scan is
+-- read from that scan's link first so searching right after a Full scan sends no extra AH requests.
 local function read_endings(records, done)
-    local slot_set, keys, names, wanted = {}, {}, {}, {}
+    local slot_set, keys, names, wanted, wait_links = {}, {}, {}, {}, {}
     for _, location in ipairs(current_slot().locations) do slot_set[location] = true end
     for _, record in ipairs(records) do
         local location = equip_location(record.item_id)
         local name = has_ending(record) and ending_key(record)
         if name and (not location or slot_set[location]) and not below_floor(record)
-            and not saved_stats(name) and not names[name] then
+            and not known_ending_stats(record) and not names[name] then
             names[name] = true
-            wanted[version_id(record.browse_key)] = name
-            tinsert(keys, record.browse_key)
+            local link, pkey = take_pending_link(record, name)
+            if link then
+                local item_stats = stats.read_link_stats(link)
+                if item_stats then
+                    save_stats(name, item_stats)
+                    if pending_links then pending_links[pkey] = nil end
+                else
+                    GetItemInfo(link)
+                    tinsert(wait_links, {name = name, pkey = pkey, link = link, browse_key = record.browse_key})
+                end
+            else
+                wanted[version_id(record.browse_key)] = name
+                tinsert(keys, record.browse_key)
+            end
         end
     end
-    if #keys == 0 then return done() end
-    state.endings = {total = #keys, done = 0}
+    local function fetch_missing()
+        if #keys == 0 then return done() end
+        state.endings = {total = #keys, done = 0}
+        changed()
+        scan.start{
+            type = 'list',
+            quiet = true,
+            no_view = true, -- one version of each item, not a look at the whole item (scan.lua)
+            queries = {{item_keys = keys}},
+            on_page_loaded = function(page)
+                if found ~= records then return end
+                state.endings.done = page
+                changed()
+            end,
+            on_auction = function(auction)
+                local key = auction.item_search_key
+                local name = key and wanted[version_id(key)]
+                if name and not saved_stats(name) then
+                    save_stats(name, stats.link_stats(auction.link))
+                end
+            end,
+            on_complete = function()
+                if found ~= records then return end
+                state.endings = nil
+                done()
+            end,
+            on_abort = function()
+                if found ~= records then return end
+                state.endings = nil
+                state.stopped = true
+                changed()
+            end,
+        }
+    end
+    if #wait_links == 0 then return fetch_missing() end
+    state.reading_scan = true
     changed()
-    scan.start{
-        type = 'list',
-        quiet = true,
-        no_view = true, -- one version of each item, not a look at the whole item (scan.lua)
-        queries = {{item_keys = keys}},
-        on_page_loaded = function(page)
+    aux.coro_thread(function()
+        local t0, next_try = GetTime(), GetTime() + FULL_SCAN_WAIT_STEP
+        while #wait_links > 0 and GetTime() - t0 < FULL_SCAN_WAIT_SECONDS do
+            aux.coro_wait()
             if found ~= records then return end
-            state.endings.done = page
-            changed()
-        end,
-        on_auction = function(auction)
-            local key = auction.item_search_key
-            local name = key and wanted[version_id(key)]
-            if name and not saved_stats(name) then
-                save_stats(name, stats.link_stats(auction.link))
+            if GetTime() >= next_try then
+                next_try = GetTime() + FULL_SCAN_WAIT_STEP
+                local left = {}
+                for _, entry in ipairs(wait_links) do
+                    local item_stats = saved_stats(entry.name) or stats.read_link_stats(entry.link)
+                    if item_stats then
+                        if not saved_stats(entry.name) then save_stats(entry.name, item_stats) end
+                        if pending_links then pending_links[entry.pkey] = nil end
+                    else
+                        tinsert(left, entry)
+                    end
+                end
+                wait_links = left
             end
-        end,
-        on_complete = function()
-            if found ~= records then return end
-            state.endings = nil
-            done()
-        end,
-        on_abort = function()
-            if found ~= records then return end
-            state.endings = nil
-            state.stopped = true
-            changed()
-        end,
-    }
+        end
+        if found ~= records then return end
+        state.reading_scan = nil
+        for _, entry in ipairs(wait_links) do
+            if not saved_stats(entry.name) then
+                wanted[version_id(entry.browse_key)] = entry.name
+                tinsert(keys, entry.browse_key)
+            end
+        end
+        fetch_missing()
+    end)
 end
 
 -- Scores one record: false while the game has not loaded it (ask again), true when done. An item
@@ -374,6 +510,7 @@ local function score(record, slot_set, w, counts, list)
     local location = equip_location(record.item_id)
     if not location then return false end
     if not slot_set[location] then return true end
+    if below_floor(record) then return true end
     local item_stats = record_stats(record)
     if not item_stats then return false end
     counts.considered = counts.considered + 1
