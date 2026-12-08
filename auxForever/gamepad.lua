@@ -19,7 +19,8 @@ local gui = require 'aux.gui'
 --   A      presses the control (focuses a text box; opens a dropdown, then picks an option). On a
 --          Sniper deal it then moves the focus to the buy bar's Buy button once it shows
 --   B      closes what is open: a dropdown, a text box, a popup (Settings, quick searches), then aux
---   X      right-clicks the control (search from a bag item, remove a favorite, clear a text box)
+--   X      right-clicks the control (search from a bag item, remove a favorite, clear a text box),
+--          or toggles "Hide from this list" on the Post tab
 --   Y      the tab's main action: Buy (then Confirm, with Confirm before buying on) on Search,
 --          Start or Stop on Sniper, Search on Upgrades (Buy on a row of its table: the first Y
 --          reads the row's price, the second buys), Post on Post,
@@ -657,6 +658,13 @@ function M.hide_popup(name)
     StaticPopup_Hide(name)
 end
 
+-- Post tab: X toggles "Hide from this list" for the selected item instead of right-clicking
+local function post_hide_checkbox()
+    if tabs._selected ~= 4 or root() ~= frame or menu_open() then return end
+    local cb = require('aux.tabs.post').hide_checkbox
+    if cb and cb:IsVisible() and cb:IsEnabled() then return cb end
+end
+
 local actions = {
     up = function() if menu_open() then menu_move(-1) else move('up') end end,
     down = function() if menu_open() then menu_move(1) else move('down') end end,
@@ -691,7 +699,18 @@ local actions = {
     end,
     B = back,
     X = function()
-        if not menu_open() and usable(focused) and inside(focused, root()) then press_right(focused) end
+        if menu_open() then return end
+        if tabs._selected == 4 and root() == frame then
+            if usable(focused) and in_top_bar(focused) then return end
+            if usable(focused) and focused:IsObjectType('EditBox') and inside(focused, root()) then
+                press_right(focused)
+                return
+            end
+            local cb = post_hide_checkbox()
+            if cb then cb:Click('LeftButton') end
+            return
+        end
+        if usable(focused) and inside(focused, root()) then press_right(focused) end
     end,
     -- not while a popup or a dropdown is open: it would act behind it
     Y = function()
@@ -793,12 +812,17 @@ local function hint_labels()
     local f = usable(focused) and focused or nil
     local typing = f and f:IsObjectType('EditBox') and f:HasFocus()
     local b = typing and 'Done' or (buy_return and f == buy_button()) and 'Back' or 'Close'
-    if not f then return nil, b, nil end
+    local post_cb = post_hide_checkbox()
+    local post_x = post_cb and (post_cb:GetChecked() and 'Unhide' or 'Hide') or nil
+    if not f then return nil, b, post_x end
     if typing then return nil, b, 'Clear' end
     if in_top_bar(f) then return f.group == tabs and 'Enter' or 'Press', b, nil end
     if f:IsObjectType('EditBox') then
         -- a dropdown is a text box with SetOptions of its own (gui.dropdown)
         return rawget(f, 'SetOptions') and 'Open' or 'Type', b, 'Clear'
+    end
+    if tabs._selected == 4 and root() == frame then
+        return 'Select', b, post_x
     end
     return 'Select', b, 'Right-click'
 end

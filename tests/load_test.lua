@@ -4443,6 +4443,36 @@ try('gamepad: the D-pad, A, B, LB and RB move around aux', function()
   pad('X')
   check('gamepad nav: X on a text box clears it, as a right-click does', box:GetText() == '')
 
+  -- X on the Post tab ticks "Hide from this list" instead of right-clicking
+  aux_env.set_tab(4)
+  local hide_cb = require('aux.tabs.post').hide_checkbox
+  local hide_clicks, hide_checked, hide_visible = 0, false, true
+  rawset(hide_cb, 'Click', function(_, button) if button == 'LeftButton' then hide_clicks = hide_clicks + 1; hide_checked = not hide_checked end end)
+  rawset(hide_cb, 'IsVisible', function() return hide_visible end)
+  rawset(hide_cb, 'IsEnabled', function() return true end)
+  rawset(hide_cb, 'GetChecked', function() return hide_checked end)
+  right_clicked = nil
+  aux_env.gamepad_set_focus(row)
+  pad('X')
+  check('gamepad nav: X on Post ticks Hide from this list instead of right-clicking', hide_clicks == 1 and hide_checked and right_clicked == nil)
+  hide_visible = false
+  pad('X')
+  check('gamepad nav: X on Post does nothing on a row when Hide is hidden', hide_clicks == 1 and right_clicked == nil)
+  hide_visible = true
+  box:SetText('wool')
+  aux_env.gamepad_set_focus(box)
+  pad('X')
+  check('gamepad nav: X on a Post text box still clears it', box:GetText() == '' and hide_clicks == 1)
+  local post_cover = CreateFrame('Frame', nil, layout)
+  post_cover:SetFrameStrata('DIALOG')
+  place(CreateFrame('Button', nil, post_cover), 2000, 300)
+  aux_env.gamepad_set_focus(row)
+  pad('X')
+  check('gamepad nav: X on Post does nothing while a popup is open', hide_clicks == 1)
+  post_cover:Hide()
+  rawset(hide_cb, 'Click', nil); rawset(hide_cb, 'IsVisible', nil); rawset(hide_cb, 'IsEnabled', nil); rawset(hide_cb, 'GetChecked', nil)
+  aux_env.set_tab(1)
+
   -- Y: the tab's main action (Search 1: Buy, Sniper 2: Start, Upgrades 3: Search, Post 4: Post)
   local pressed = {}
   local quick = {
@@ -4781,6 +4811,26 @@ try('gamepad: button hints', function()
   dropdown.focus_gain(); aux_env.update_hints()
   check('hints: with its menu open, A picks and B closes, no X', label('A') == 'Pick' and label('B') == 'Close' and label('X') == nil)
   gui.dropdown_menu:Hide(); rawset(dropdown, 'HasFocus', nil)
+
+  -- Post tab hints: X says Hide / Unhide when Hide from this list is available, Clear on an EditBox
+  aux_env.set_tab(4)
+  local post_hide = require('aux.tabs.post').hide_checkbox
+  local post_hide_visible, post_hide_checked = true, false
+  rawset(post_hide, 'IsVisible', function() return post_hide_visible end)
+  rawset(post_hide, 'IsEnabled', function() return true end)
+  rawset(post_hide, 'GetChecked', function() return post_hide_checked end)
+  aux_env.gamepad_set_focus(b1); aux_env.update_hints()
+  check('hints: on Post with an unchecked item, X says Hide', label('X') == 'Hide')
+  post_hide_checked = true; aux_env.update_hints()
+  check('hints: on Post with a hidden item, X says Unhide', label('X') == 'Unhide')
+  post_hide_visible = false; aux_env.update_hints()
+  check('hints: on Post with no item picked, X is omitted', label('X') == nil)
+  post_hide_visible = true
+  aux_env.gamepad_set_focus(box); aux_env.update_hints()
+  check('hints: on a Post text box, X still says Clear', label('X') == 'Clear')
+  rawset(post_hide, 'IsVisible', nil); rawset(post_hide, 'IsEnabled', nil); rawset(post_hide, 'GetChecked', nil)
+  aux_env.set_tab(5)
+  aux_env.gamepad_set_focus(b1); aux_env.update_hints()
 
   -- Y: named for the tab's action (Auctions: Cancel), only while its button can be pressed
   local cancel = require('aux.tabs.auctions').cancel_button

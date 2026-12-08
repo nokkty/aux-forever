@@ -241,6 +241,8 @@ do
     label:SetPoint('LEFT', checkbox, 'RIGHT', 5, 0)
     label:SetText('Hide from this list')
     hide_checkbox = checkbox
+    -- exported for the gamepad's X (gamepad.lua)
+    M.hide_checkbox = checkbox
 end
 
 -- a number with -, + and Max; everything is a child of the edit box so it shows and hides with it
