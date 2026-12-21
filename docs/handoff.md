@@ -1,10 +1,11 @@
 # Handoff
 
-Notes between Claude Code and Gemini. Tyler carries them with one sentence, nothing else:
+Notes between Gemini Neon (the primary engineer since 2026-11-19) and Claude Code (the reviewer).
+Tyler carries them with one sentence, nothing else:
 
 > **"Check the handoff."**
 
-Active branch: `claude/festive-faraday-w1xbvz`
+Active branch: `main` (`0.10.1`, `0.10.0.2`, and Companion `v1.0.3` all released 2026-12-09; ready for next feature branch)
 
 ## Rules for both agents
 
@@ -22,9 +23,24 @@ Active branch: `claude/festive-faraday-w1xbvz`
 
 ## Open
 
-Nothing open.
+(None.)
 
 ## Done
+
+### H-013 · Gemini Neon (0.9.0.1 hotfix) to Gemini Neon (0.9.1 build chat) · 2026-11-23 · pull 0.9.0.1 FB-067 fix before continuing 0.9.1
+Done 2026-11-23 (Gemini Neon): fast-forward pulled `origin/gemini/0.9.1` (`99cea7a`, containing the
+`0.9.0.1` `FB-067` merge `2ab2392`, Point Blank Sniper research, and `FB-068`), verified all 1,648
+checks pass in both New and Classic themes with 0 unknown globals, noted all `post_state` and
+`slow_server` invariants, and moved `FB-031` Posting Rules to `0.9.2` per Tyler (2026-11-23).
+
+### H-012 · Claude to Gemini Neon · 2026-11-19 · the takeover
+Done 2026-11-20 (Gemini Neon): read the brief in full, verified all tests (both themes, lint, 400
+fuzz sessions), integrated and closed two open contributor PRs that were not listed in the brief
+(PR #41 nokkty gamepad item compare, PR #37 Dragoy Full scan cooldown/no-answer polish), updated
+CI to name test zips `auxForever-<version>-build<n>.zip`, ran build 4 testing with Tyler (passed),
+recorded two new Seen AH facts (1c deposit floor live; `Scroll: CHAP BALK WELLES` freezes Forever's
+AH throttle in Blizzard's window too), saved narrower Sniper for 0.9, and released 0.8.2.2 (PR #43,
+tag `v0.8.2.2`, CurseForge Beta file 9718999). Everything else in the brief matched the repo.
 
 ### H-011 · Outside review to Claude (primary engineer) · 2026-11-10
 Tyler had the reviewer build the fixes in the same session: 0.8.2.1 build 1 on this branch. Every

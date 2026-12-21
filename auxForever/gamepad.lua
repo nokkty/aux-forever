@@ -19,10 +19,13 @@ local gui = require 'aux.gui'
 --   A      presses the control (focuses a text box; opens a dropdown, then picks an option). On a
 --          Sniper deal it then moves the focus to the buy bar's Buy button once it shows
 --   B      closes what is open: a dropdown, a text box, a popup (Settings, quick searches), then aux
---   X      right-clicks the control (search from a bag item, remove a favorite, clear a text box)
---   Y      the tab's main action: Buy (then Confirm) on Search, Start or Stop on Sniper, Post on Post,
+--   X      right-clicks the control (search from a bag item, remove a favorite, clear a text box),
+--          or toggles "Hide from this list" on the Post tab
+--   Y      the tab's main action: Buy (then Confirm, with Confirm before buying on) on Search,
+--          Start or Stop on Sniper, Search on Upgrades (Buy on a row of its table: the first Y
+--          reads the row's price, the second buys), Post on Post,
 --          Cancel the selected auction on Auctions, Buyout the selected bid on Bids
---   LB/RB  step through the top bar: the five tabs (switched at once), then Settings, Full scan
+--   LB/RB  step through the top bar: the six tabs (switched at once), then Settings, Full scan
 --          and Blizzard UI (A presses them)
 -- Nothing runs every frame: the controls are found when a button is pressed.
 
@@ -67,10 +70,11 @@ do
     end)
 end
 
--- the top bar: tabs, then the Settings, Full scan and Blizzard UI buttons
+-- the top bar: tabs, then the History, Settings, Full scan and Blizzard UI buttons
 local function top_bar()
     local items = {}
     for _, tab in ipairs(tabs._tabs) do tinsert(items, tab) end
+    tinsert(items, history_button)
     tinsert(items, settings_button)
     tinsert(items, scan_button)
     tinsert(items, blizzard_button)
@@ -146,14 +150,107 @@ local function stops()
     return found
 end
 
-local function show_tooltip(f)
-    local enter = f and f:GetScript('OnEnter')
-    if enter then enter(f) end
+-- An auction row (gui/auction_listing.lua) under the pad shows its item's tooltip beside aux's
+-- window, where it covers no rows, and under it the item the player wears in that slot, so the two
+-- read top to bottom (PR #41, nokkty). The mouse keeps the row's own tooltips. The comparison is
+-- Blizzard's (GameTooltip_ShowCompareItem, as the row icon's hover uses): it shows only for gear
+-- with something worn in its slot, and places ShoppingTooltip1 and 2 beside the item; aux moves
+-- them under it.
+local row_tooltip -- the row whose item tooltip is shown
+local row_tooltip_side -- 'right' or 'left' of aux's window
+local GAP = 2
+
+local function is_auction_row(f)
+    return f.rt ~= nil and f.record ~= nil and f.rt.ItemTooltip ~= nil
+end
+
+local function hide_shopping_tooltips()
+    for _, name in ipairs{'ShoppingTooltip1', 'ShoppingTooltip2'} do
+        if _G[name] then _G[name]:Hide() end
+    end
+end
+
+local function stack_comparison()
+    if not row_tooltip or not GameTooltip:IsShown() or GameTooltip:GetOwner() ~= frame then return end
+    local edge = row_tooltip_side == 'left' and 'RIGHT' or 'LEFT'
+    local above = GameTooltip
+    for _, name in ipairs{'ShoppingTooltip1', 'ShoppingTooltip2'} do
+        local tip = _G[name]
+        if tip and tip:IsShown() then
+            tip:ClearAllPoints()
+            tip:SetPoint('TOP' .. edge, above, 'BOTTOM' .. edge, 0, -GAP)
+            above = tip
+        end
+    end
+end
+
+-- right of aux's window, or left of it when the screen has no room on the right
+local function place_row_tooltip()
+    GameTooltip:ClearAllPoints()
+    local width = (GameTooltip:GetWidth() or 0) * (GameTooltip:GetEffectiveScale() or 1)
+    for _, name in ipairs{'ShoppingTooltip1', 'ShoppingTooltip2'} do
+        local tip = _G[name]
+        if tip and tip:IsShown() then
+            width = max(width, (tip:GetWidth() or 0) * (tip:GetEffectiveScale() or 1))
+        end
+    end
+    local right = (frame:GetRight() or 0) * (frame:GetEffectiveScale() or 1)
+    local screen = (UIParent:GetRight() or 0) * (UIParent:GetEffectiveScale() or 1)
+    if right + width + GAP <= screen then
+        row_tooltip_side = 'right'
+        GameTooltip:SetPoint('TOPLEFT', frame, 'TOPRIGHT', GAP, 0)
+    else
+        row_tooltip_side = 'left'
+        GameTooltip:SetPoint('TOPRIGHT', frame, 'TOPLEFT', -GAP, 0)
+    end
+    stack_comparison()
+end
+
+-- Blizzard places the comparison again when its item data arrives late: aux puts it back under.
+-- Confirmed in Forever's UI source (Code, Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua).
+local comparison_hooked
+local function hook_comparison()
+    if comparison_hooked then return end
+    comparison_hooked = true
+    local manager = _G.TooltipComparisonManager
+    if manager and manager.AnchorShoppingTooltips then
+        hooksecurefunc(manager, 'AnchorShoppingTooltips', function()
+            if row_tooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == frame then
+                place_row_tooltip()
+            end
+        end)
+    end
+end
+
+local function show_row_tooltip(row)
+    hook_comparison()
+    row_tooltip = row
+    if row.hover then row.hover:Show() end
+    -- scrolling from gear to a trade good on the same row leaves prior comparison tooltips up unless cleared
+    hide_shopping_tooltips()
+    GameTooltip:SetOwner(frame, 'ANCHOR_NONE')
+    row.rt:ItemTooltip(row)
+    GameTooltip:Show()
+    if GameTooltip_ShowCompareItem then GameTooltip_ShowCompareItem(GameTooltip) end
+    place_row_tooltip()
 end
 
 local function hide_tooltip(f)
+    if f and f == row_tooltip then
+        row_tooltip = nil
+        row_tooltip_side = nil
+        hide_shopping_tooltips()
+    end
     local leave = f and f:GetScript('OnLeave')
     if leave then leave(f) end
+end
+
+local function show_tooltip(f)
+    if f and is_auction_row(f) then return show_row_tooltip(f) end
+    -- a list scrolled past its last record leaves the row empty
+    if f and f == row_tooltip then hide_tooltip(f) end
+    local enter = f and f:GetScript('OnEnter')
+    if enter then enter(f) end
 end
 
 local function set_focus(f)
@@ -189,6 +286,17 @@ local function first_stop()
     return best
 end
 
+-- how far a point is to the side of a control: 0 when the control spans it, else the gap to its
+-- nearest edge. A table row is as wide as the table, so from a narrow column header at the table's
+-- left edge (Req, iLvl, Item) its center is far to the side, and measured center to center the pad
+-- went to a button beside the table instead (Upgrades tab, Ben, 2026-11-23). Falls back to the
+-- center when the edges are not known.
+local function gap(p, low, high, center)
+    if not low or not high or high <= low then return abs(p - center) end
+    if p < low then return low - p elseif p > high then return p - high end
+    return 0
+end
+
 -- the nearest control in a direction: mostly along it, little to the side
 local function nearest(from, direction)
     local x0, y0 = from:GetCenter()
@@ -198,10 +306,10 @@ local function nearest(from, direction)
             local x, y = f:GetCenter()
             local dx, dy = x - x0, y - y0
             local along, side
-            if direction == 'up' then along, side = dy, abs(dx)
-            elseif direction == 'down' then along, side = -dy, abs(dx)
-            elseif direction == 'left' then along, side = -dx, abs(dy)
-            else along, side = dx, abs(dy) end
+            if direction == 'up' then along, side = dy, gap(x0, f:GetLeft(), f:GetRight(), x)
+            elseif direction == 'down' then along, side = -dy, gap(x0, f:GetLeft(), f:GetRight(), x)
+            elseif direction == 'left' then along, side = -dx, gap(y0, f:GetBottom(), f:GetTop(), y)
+            else along, side = dx, gap(y0, f:GetBottom(), f:GetTop(), y) end
             if along > 1 then
                 local score = along + side * 2
                 if not best or score < best_score then best, best_score = f, score end
@@ -298,18 +406,34 @@ local function press_right(f)
     if up then up(f, 'RightButton') end
 end
 
--- Y: the main action of the tab that is open, by tab number (Search 1, Sniper 2, Post 3, Auctions 4,
--- Bids 5). The buy
--- bar's button is Buy; since 0.8.2.1 build 7 one press buys (no Confirm step).
+-- Y: the main action of the tab that is open, by tab number (Search 1, Sniper 2, Upgrades 3, Post 4,
+-- Auctions 5, Bids 6). The buy
+-- bar's button is Buy; since 0.8.2.1 build 7 one press buys (Buy, then Confirm with Confirm before
+-- buying on, 0.8.2.2: the same button, so Y presses it twice).
 local QUICK_ACTIONS = {
     function() return require('aux.gui.buy_bar').primary_button end,
     function() return require('aux.tabs.sniper').run_button end,
+    function() return require('aux.tabs.upgrades').search_button end,
     function() return require('aux.tabs.post').post_button end,
     function() return require('aux.tabs.auctions').cancel_button end,
     function() return require('aux.tabs.bids').buyout_button end,
 }
 
+-- Upgrades (Ben, 2026-11-17): with a row of its table in focus, Y buys that row. A row only has a
+-- price once its auctions are read, and the game buys only inside a press, so a row not yet offered
+-- on the buy bar is selected (read) by the first Y and bought by the next.
+local function upgrades_row(f)
+    if tabs._selected ~= 3 or not usable(f) then return end
+    local list = require('aux.tabs.upgrades').upgrades_list
+    return list and inside(f, list) and f.record or nil
+end
+
 local function quick_action()
+    local row = upgrades_row(focused)
+    if row then
+        require('aux.tabs.upgrades').pad_buy(row)
+        return
+    end
     local find = QUICK_ACTIONS[tabs._selected or 0]
     local button = find and find()
     if button and button:IsVisible() and button:IsEnabled() then
@@ -437,19 +561,19 @@ function top_bar_step(step)
     end
 end
 
--- aux's popups (StaticPopupDialogs.AUX_*): in gamepad mode aux shows them in a dialog of its own
--- inside its window. A Blizzard popup is out of the pad's reach while aux holds the pad buttons, and
--- shown from aux's code it registers with Blizzard's gamepad navigation, which taints it (a blocked
--- popup was shown 259 times when the game froze). The dialog reads the same definition: text,
--- buttons, OnShow, OnAccept, OnCancel, OnHide, an edit box. The focus starts on the second button
--- (Cancel, No) when there is one: posting at a price the server warns about takes a deliberate move.
+-- aux's popups (aux.popups.AUX_*): aux shows every popup in a dialog of its own instead of
+-- touching Blizzard's shared StaticPopup system (eliminates StaticPopup taint on Forever and works
+-- identically with mouse, keyboard, and gamepad). The dialog reads text, buttons, OnShow,
+-- OnAccept, OnCancel, OnHide, and an edit box. In gamepad mode, focus starts on Cancel/No when there
+-- is one so risky confirmations take a deliberate move.
 local function create_dialog()
-    dialog = CreateFrame('Frame', nil, frame, 'BackdropTemplate')
+    dialog = CreateFrame('Frame', nil, UIParent, 'BackdropTemplate')
     gui.set_panel_style(dialog)
-    dialog:SetFrameStrata('DIALOG')
+    dialog:SetFrameStrata('FULLSCREEN_DIALOG')
+    dialog:SetClampedToScreen(true)
     dialog:EnableMouse(true)
     gui.set_size(dialog, 380, 140)
-    dialog:SetPoint('CENTER', frame, 'CENTER', 0, 40)
+    dialog:SetPoint('CENTER', frame:IsShown() and frame or UIParent, 'CENTER', 0, 40)
     dialog:Hide()
     local text = gui.label(dialog, gui.font_size.medium)
     text:SetPoint('TOPLEFT', 18, -18)
@@ -462,6 +586,7 @@ local function create_dialog()
     edit:SetPoint('TOPLEFT', text, 'BOTTOMLEFT', 0, -10)
     edit:SetPoint('TOPRIGHT', text, 'BOTTOMRIGHT', 0, -10)
     edit.enter = function() dialog.button1:Click() end
+    edit.escape = function() if not gamepad_enabled() then dialog:Hide() end end
     dialog.editBox = edit
     for i = 1, 2 do
         local b = gui.button(dialog)
@@ -486,9 +611,9 @@ local function create_dialog()
 end
 
 function M.show_popup(name, text_arg1, text_arg2, data)
-    local def = StaticPopupDialogs[name]
-    if not gamepad_enabled() or not frame:IsShown() or not def then
-        return StaticPopup_Show(name, text_arg1, text_arg2, data)
+    local def = (popups and popups[name]) or (StaticPopupDialogs and StaticPopupDialogs[name])
+    if not def then
+        return nil
     end
     if not dialog then create_dialog() end
     if dialog:IsShown() then
@@ -515,24 +640,36 @@ function M.show_popup(name, text_arg1, text_arg2, data)
         dialog.button1:SetPoint('BOTTOM', 0, 16)
         dialog.button2:Hide()
     end
+    dialog:ClearAllPoints()
+    dialog:SetPoint('CENTER', frame:IsShown() and frame or UIParent, 'CENTER', 0, 40)
     if def.hasEditBox then dialog.editBox:Show() else dialog.editBox:Hide() end
+    if dialog.editBox.SetMaxLetters then dialog.editBox:SetMaxLetters(def.maxLetters or 0) end
     dialog.editBox:SetText('')
     local text_height = dialog.text:GetStringHeight() or 14
     gui.set_size(dialog, 380, 18 + text_height + (def.hasEditBox and 40 or 0) + 16 + 26 + 18)
     dialog:Show()
+    dialog:Raise()
     if def.OnShow then def.OnShow(dialog, data) end
-    -- a popup with a box (renaming a favorite) starts in the box its OnShow puts the cursor in, so A
-    -- and B type and stop typing there instead of pressing Cancel (review H-006, finding 4)
-    set_focus(def.hasEditBox and dialog.editBox or two and dialog.button2 or dialog.button1)
+    if gamepad_enabled() and frame:IsShown() then
+        -- a popup with a box (renaming a favorite) starts in the box its OnShow puts the cursor in, so A
+        -- and B type and stop typing there instead of pressing Cancel (review H-006, finding 4)
+        set_focus(def.hasEditBox and dialog.editBox or two and dialog.button2 or dialog.button1)
+    end
     return dialog
 end
 
 function M.hide_popup(name)
-    if dialog and dialog:IsShown() and dialog.name == name then
+    if dialog and dialog:IsShown() and (not name or dialog.name == name) then
         dialog.cancel_on_hide = false
         dialog:Hide()
     end
-    StaticPopup_Hide(name)
+end
+
+-- Post tab: X toggles "Hide from this list" for the selected item instead of right-clicking
+local function post_hide_checkbox()
+    if tabs._selected ~= 4 or root() ~= frame or menu_open() then return end
+    local cb = require('aux.tabs.post').hide_checkbox
+    if cb and cb:IsVisible() and cb:IsEnabled() then return cb end
 end
 
 local actions = {
@@ -553,6 +690,11 @@ local actions = {
             else
                 local deal = sniper_deal(focused) and focused
                 press(focused)
+                -- the row's click hint follows the new state (Click: select, Click again: let go);
+                -- uses show_tooltip so a row whose record cleared hides cleanly instead of erroring
+                if focused and focused == row_tooltip then
+                    if focused:IsVisible() then show_tooltip(focused) else hide_tooltip(focused) end
+                end
                 if deal then
                     wait_for_buy(deal)
                     gamepad_poll()
@@ -564,7 +706,18 @@ local actions = {
     end,
     B = back,
     X = function()
-        if not menu_open() and usable(focused) and inside(focused, root()) then press_right(focused) end
+        if menu_open() then return end
+        if tabs._selected == 4 and root() == frame then
+            if usable(focused) and in_top_bar(focused) then return end
+            if usable(focused) and focused:IsObjectType('EditBox') and inside(focused, root()) then
+                press_right(focused)
+                return
+            end
+            local cb = post_hide_checkbox()
+            if cb then cb:Click('LeftButton') end
+            return
+        end
+        if usable(focused) and inside(focused, root()) then press_right(focused) end
     end,
     -- not while a popup or a dropdown is open: it would act behind it
     Y = function()
@@ -666,12 +819,17 @@ local function hint_labels()
     local f = usable(focused) and focused or nil
     local typing = f and f:IsObjectType('EditBox') and f:HasFocus()
     local b = typing and 'Done' or (buy_return and f == buy_button()) and 'Back' or 'Close'
-    if not f then return nil, b, nil end
+    local post_cb = post_hide_checkbox()
+    local post_x = post_cb and (post_cb:GetChecked() and 'Unhide' or 'Hide') or nil
+    if not f then return nil, b, post_x end
     if typing then return nil, b, 'Clear' end
     if in_top_bar(f) then return f.group == tabs and 'Enter' or 'Press', b, nil end
     if f:IsObjectType('EditBox') then
         -- a dropdown is a text box with SetOptions of its own (gui.dropdown)
         return rawget(f, 'SetOptions') and 'Open' or 'Type', b, 'Clear'
+    end
+    if tabs._selected == 4 and root() == frame then
+        return 'Select', b, post_x
     end
     return 'Select', b, 'Right-click'
 end
@@ -686,12 +844,22 @@ end
 
 -- Y's name: the tab's action. On Search Buy (one press buys since 0.8.2.1 build 7); on Sniper,
 -- Start or Stop.
-local Y_NAMES = {'Buy', 'Start', 'Post', 'Cancel', 'Buyout'}
+local Y_NAMES = {'Buy', 'Start', 'Search', 'Post', 'Cancel', 'Buyout'}
 local function y_label()
+    local row = root() == frame and not menu_open() and upgrades_row(focused)
+    if row then
+        local upgrades = require('aux.tabs.upgrades')
+        if upgrades.reading_row(row) then return end
+        if not upgrades.offering(row) then return 'Get price' end
+        local buy = buy_button()
+        return buy and buy:IsVisible() and buy:IsEnabled() and 'Buy' or nil
+    end
     local button = quick_button()
     if not button then return end
     local text = button:GetText() or ''
     if tabs._selected == 2 and text:find('^Stop') then return 'Stop' end
+    -- Confirm before buying on (0.8.2.2): the second press confirms
+    if tabs._selected == 1 and text:find('^Confirm') then return 'Confirm' end
     return Y_NAMES[tabs._selected]
 end
 
@@ -841,8 +1009,14 @@ frame:HookScript('OnHide', function()
     update_hints()
 end)
 
--- the Blizzard UI button shows Blizzard's window on top of aux: its own gamepad navigation drives it
--- then, so aux gives the pad buttons back until it is hidden again
+event_listener('AUCTION_HOUSE_CLOSED', function()
+    if dialog and dialog:IsShown() and (dialog.name == 'AUX_POST_CONFIRM' or dialog.name == 'AUX_REMOVE_FAVORITE_CONFIRMATION' or dialog.name == 'AUX_RENAME_FAVORITE' or dialog.name == 'AUX_SCAN_ALERT') then
+        hide_popup(dialog.name)
+    end
+end)
+
+-- the Blizzard UI button hides aux and shows Blizzard's window cleanly: Blizzard's own gamepad
+-- navigation drives it then, and returning brings aux and its pad bindings back
 do
     local set_shown = set_blizzard_frame_shown
     function M.set_blizzard_frame_shown(shown)

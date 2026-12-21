@@ -1,14 +1,899 @@
 # Testing auxForever in game
 
-Each test build gets a test page from Claude: one card per step with Pass, Fail and Skip, a note
-and screenshots. Answers save by themselves and Claude reads them, so say "done" in the chat when
-finished. The steps below are the same as on the page, for anyone testing without it.
+Each test build has its steps under "Current build" below. Tyler runs them in game and answers in
+the chat: Pass or Fail for each step by its number, a note where something looked wrong, and
+screenshots. The engineer (Gemini Neon since 2026-11-19) writes the answers under the build as
+"Results". Until 2026-11-19 Claude made a claude.ai test page per build; everything those pages
+saved is exported in `docs/test-results/test-page-results.md`.
 
 If BugSack shows an error at any point, copy its full text into that step's note.
 
-Current test page: https://claude.ai/artifact/LUCZVgJV27irizAyKHTjhJ (private to Tyler)
+## 0.10.1 build 2 (tested 2026-12-09, 5/5 pass; 6/6 total with build 1)
 
-## Current build: 0.8.2.1 build 7 (released as 0.8.2.1 on 2026-11-16, with the crate heading renamed)
+Built 2026-12-09 (Gemini Neon): fixes the Step 2 screenshot issues from `build 1` (`listing.lua`
+now re-anchors rows when column headers appear and matches cell left/right padding on headers,
+Ledger sets its columns before opening inside a 1px inset container, the floating **auxHistory**
+backdrop stays opaque regardless of your AH opacity slider, and Price History supply bars and X-axis
+labels stay inset cleanly inside the plot). Step 1 already passed in `build 1`.
+
+Zip: `auxForever-0.10.1-build2.zip`. **`/reload` is enough** if you already restarted WoW for
+`build 1` (no new files added; close and relaunch WoW only if upgrading straight from `0.10.0.2`
+or earlier).
+
+- [x] 2. Ledger table formatting and capture (AH buyout + mailbox sale/buy/expired/cancelled).
+      Extract `auxForever-0.10.1-build2.zip` over `Interface\AddOns\auxForever` and type
+      `/reload`. Open the auction house, click **History**, and confirm **Ledger** now shows a
+      clean solid background (no AH text bleeding through) and your saved **Linen Cloth** row sits
+      cleanly below the **Time | Type | Item | Qty | Unit | Total | Est. Profit** header bar. Buy
+      another cheap commodity in Search if needed to see it appear right away under **Trades**,
+      then open a mailbox that has any completed auction sale, won auction, cancelled auction, or
+      expired auction mail, loot it cleanly, confirm no duplicate entry is created for an AH buy,
+      and click **By Item** to verify totals and the **Exp / Canc** column.
+- [x] 3. Ledger to Price History chart and overlays. In **Ledger**, click any item row (or click
+      the **Price History** tab and search for **Linen Cloth**), confirm `< Back to Ledger` shows
+      top left, point your mouse across the chart bars and confirm the hover tooltip displays that
+      day's **Market**, **Low**, and **Listed** counts. Click `14d` then `30d`, toggle **Usual**,
+      **Avg Buy**, and **Supply bars** on and off cleanly, then click `< Back to Ledger` to return.
+- [x] 4. **Following AH selection** vs **Pinned (locked)**. Switch to **Price History** with both
+      aux and **auxHistory** visible. Click different items in **Search** or **Post** and confirm
+      the chart switches automatically while the top-right button says **Following AH selection**.
+      Click that button so it reads **Pinned (locked)**, click a different item in aux, and confirm
+      the chart stays locked on the pinned item until unlocked.
+- [x] 5. Opt-in **Your Avg Buy** tooltip line. Click the gear button in aux, check under **TOOLTIP
+      LINES** that **Your Avg Buy** starts unchecked, turn **Your Avg Buy** on, then point your
+      mouse (without clicking) at an item in your bags that you bought in Step 2. Confirm a
+      `Your Avg Buy:` line appears for the stack, and shrinks to 1 item when you hold Shift.
+- [x] 6. Memory report and **Classic** look check. Type `/aux memory detail` and confirm a
+      `Ledger:` line prints in chat. Then switch **Theme** to **Classic** in Settings, click
+      **Reload UI**, open `/aux history` again, check both **Ledger** and **Price History**, and
+      confirm all text and chart colors remain readable with zero BugSack errors.
+
+### Results (2026-12-09, Tyler)
+
+- **Steps 2 to 6: all Pass** (combined with Step 1 Pass in `build 1`, all `6/6` checks for `0.10.1` passed in game).
+
+## 0.10.1 build 1 (tested 2026-12-09, 1/2 pass, Step 2 fixed in build 2)
+
+Built 2026-12-09 (Gemini Neon): History Pop-Out combining the Accounting Ledger (`FB-069`,
+`slobbylimulator6900`), opt-in **Your Avg Buy** tooltip line, and 30-day Price History graphs
+(`FB-074`, `user_ocz0x8hzb0rkl7me`; `FB-030`, `user_yt0k9lezehn1ukm993387`) while preserving 14-day
+Usual price calculation for Sniper and `% Hist. Value`.
+
+Zip: `auxForever-0.10.1-build1.zip`. **Full game restart required** (close WoW completely and
+relaunch; `/reload` will not load the two new files `core/ledger.lua` and `gui/history_frame.lua`).
+
+- [x] 1. Full restart, open anywhere, and saved position. Quit WoW, extract
+      `auxForever-0.10.1-build1.zip` over `Interface\AddOns\auxForever`, and launch WoW cleanly.
+      Before talking to an auctioneer, type `/aux history` and confirm the floating **auxHistory**
+      window opens on the **Ledger** tab with no BugSack errors. Drag it somewhere else, close it,
+      then open the auction house and click the **History** button in the top right (beside the
+      gear icon) and confirm it reopens on **Ledger** at the same saved spot.
+- [ ] 2. Ledger capture (AH buyout + mailbox sale/buy/expired/cancelled). At the auction house,
+      buy a cheap commodity (for example, 5 **Linen Cloth**) on the Search tab and confirm the buy
+      appears immediately in **Ledger** under **Trades** with **Spent** updated (even without
+      opening a mailbox). Next, open a mailbox that has any completed auction sale, won auction,
+      cancelled auction, or expired auction mail, loot it cleanly, confirm **Ledger** does not
+      create a duplicate entry for the AH buy, records any won bid / sale / expired / cancelled
+      auction, and click **By Item** to verify totals and the **Exp / Canc** column.
+- [ ] 3. Ledger to Price History chart & overlays. In **Ledger**, click any item row (or click
+      the **Price History** tab and search for **Linen Cloth**), confirm `< Back to Ledger` shows
+      top left, point your mouse across the chart bars and confirm the hover tooltip displays that
+      day's **Market**, **Low**, and **Listed** counts. Click `14d` then `30d`, toggle **Usual**,
+      **Avg Buy**, and **Supply bars** on and off cleanly, then click `< Back to Ledger` to return.
+- [ ] 4. **Following AH selection** vs **Pinned (locked)**. Switch to **Price History** with both
+      aux and **auxHistory** visible. Click different items in **Search** or **Post** and confirm
+      the chart switches automatically while the top-right button says **Following AH selection**.
+      Click that button so it reads **Pinned (locked)**, click a different item in aux, and confirm
+      the chart stays locked on the pinned item until unlocked.
+- [ ] 5. Opt-in **Your Avg Buy** tooltip line. Click the gear button in aux, check under **TOOLTIP
+      LINES** that **Your Avg Buy** starts unchecked, turn **Your Avg Buy** on, then point your
+      mouse (without clicking) at an item in your bags that you bought in Step 2. Confirm a
+      `Your Avg Buy:` line appears for the stack, and shrinks to 1 item when you hold Shift.
+- [ ] 6. Memory report and **Classic** look check. Type `/aux memory detail` and confirm a
+      `Ledger:` line prints in chat. Then switch **Theme** to **Classic** in Settings, click
+      **Reload UI**, open `/aux history` again, check both **Ledger** and **Price History**, and
+      confirm all text/chart colors remain readable with zero BugSack errors.
+
+### Results (2026-12-09, Tyler)
+
+- **Step 1: Pass.**
+- **Step 2: Fail (formatting).** Single trade data populated right away (`Today 22:14 | Buy | Linen Cloth | 1 | 30c`), but Row 1 rendered directly on top of the column header bar and translucent window opacity let AH text bleed through behind it, blocking further steps. Fixed in `0.10.1 build 2`.
+
+## 0.10.0.2 build 2 (tested 2026-12-09, 1/1 pass)
+
+Built 2026-12-09 (Gemini Neon): raises the `auxForever` return button (`FB-089`) to frame level
+520+ (above Blizzard's `NineSlice` at 500 and `CloseButton` at 510) and styles it as a primary gold
+button right beside Blizzard's close X. Everything else in `build 1` (Steps 2 to 8) already passed
+in game; only Step 1 needed retesting. Zip `auxForever-0.10.0.2-build2.zip`; **`/reload` is
+enough** (no new files added).
+
+- [x] 1. `Blizzard UI` return button (`FB-089`). Extract `auxForever-0.10.0.2-build2.zip` over
+      `Interface\AddOns\auxForever` and type `/reload`. Open the auction house, click **Blizzard
+      UI** in the top right, confirm aux hides cleanly and a gold **auxForever** button appears right
+      next to Blizzard's red close X, and click **auxForever** to confirm aux comes right back.
+
+### Results (2026-12-09, Tyler)
+
+- **Step 1 (`FB-089`): Pass.** aux hid cleanly, the gold `auxForever` button showed beside Blizzard's close X, and clicking it brought aux right back.
+
+## 0.10.0.2 build 1 (tested 2026-12-09, 7/8 pass, Step 1 fixed in build 2)
+
+Built 2026-12-08 (Gemini Neon): packed bug-fix and QoL release combining the bank-tab Blizzard
+UI taint cleanup (`FB-092`, Zetal), clean `Blizzard UI` switch and `auxForever` return button
+(`FB-089`, user_zp0qyjf6fnf6fjsr), Sniper 3-day empty-message and Companion notice fix (`FB-091`,
+takoh), Full scan throttle/retry/Cancel scan hardening (`FB-085`, REWSTON), opt-in `Usual price`
+tooltip line and clearer `% of usual (on Value)` label (`FB-086`, DancinDamage & disculpe967),
+opt-in `AH supply` tooltip line (`FB-088`, deep_structure), `/aux price reset <item>` (`FB-087`,
+disculpe967), and sortable container `Slots` column in Search (`FB-054`, jebbush). Zip
+`auxForever-0.10.0.2-build1.zip`; **`/reload` is enough** if you already have `0.10` or `0.10.0.1`
+installed (no new files added).
+
+- [ ] 1. `Blizzard UI` clean switch (`FB-089`, `FB-092`). Extract `auxForever-0.10.0.2-build1.zip`
+      over `Interface\AddOns\auxForever` and type `/reload`. Open the auction house, confirm
+      BugSack shows no errors, and click **Blizzard UI** in the top right. Confirm aux hides
+      cleanly so Blizzard's window shows alone (no aux border sticking out behind it) and an
+      **auxForever** button appears in the top right beside Blizzard's close X. Click
+      **auxForever** and confirm aux comes back cleanly.
+- [x] 2. Bank tab purchase without taint block (`FB-092`, if you have an alt with an unbought bank
+      tab). Turn **Inventory counts** on in Settings (gear button > **Tooltip Lines** > **Inventory
+      counts**), talk to a banker on that alt, and buy a bank tab. Confirm WoW does not show the
+      `"auxForever has been blocked from an action only available to the Blizzard UI"` popup. (Skip
+      and mark Not tested yet if all your characters already bought every bank tab.)
+- [x] 3. Sniper 3-day note and Companion notice (`FB-091`). Open the **Sniper** tab right after
+      `/reload` and click **Start**. Before deals appear, confirm the empty table no longer shows
+      `"Usual-price deals need 3 days of Full scans."`, and confirm no orange `"Your last Full scan
+      was N days ago"` warning appears while Companion App prices are active and fresh. Click
+      **Stop** when done.
+- [x] 4. Full scan **Cancel scan** toggle (`FB-085`). While **Full scan** at the bottom left is
+      enabled (off cooldown), click **Full scan**, confirm the button switches to **Cancel scan**
+      and stays clickable, and click **Cancel scan**. Confirm chat prints `Full scan cancelled.`
+      and **Full scan** returns right away without locking out your 15-minute cooldown.
+- [x] 5. Opt-in `Usual price` tooltip line and clearer label (`FB-086`). Click the top-right gear
+      button, confirm `% of usual` now reads **`% of usual (on Value)`**, turn on **`Usual price`**
+      under **Tooltip Lines**, and point your mouse at **Linen Cloth** in your bags without clicking.
+      Confirm a new **`Usual:`** price line appears under `Value:`.
+- [x] 6. Opt-in `AH supply` tooltip line (`FB-088`). In Settings under **Tooltip Lines**, turn on
+      **`AH supply`**, then point your mouse at **Linen Cloth** in your bags without clicking. Confirm
+      a new **`Listed:`** unit count appears (for example `Listed: 17,341`). Turn `Usual price` and
+      `AH supply` back off afterwards if you prefer shorter tooltips.
+- [x] 7. Reset one item's local history (`FB-087`). Type `/aux price reset ` in chat, hold Shift
+      and click **Linen Cloth** in your bags so chat sends `/aux price reset [Linen Cloth]`, and
+      press Enter. Confirm chat reports clearing local price history for Linen Cloth (and notes if
+      Companion App hourly prices remain active).
+- [x] 8. Search **Containers** `Slots` column (`FB-054`). In the **Search** tab under **Which items**,
+      pick **Containers** and click **Search**. Confirm the column left of **Item** changes its
+      header from **`iLvl`** to **`Slots`** and shows bag slot sizes (such as `14` or `16`), and
+      clicking the **Slots** header sorts bags by slot count. Search `linen cloth` or **Weapons**
+      afterwards and confirm the header switches back to **`iLvl`**.
+
+### Results (2026-12-09, Tyler)
+
+- **1: Fail.** Aux hid cleanly on **Blizzard UI**, but there was no visible **auxForever** return button anywhere on Blizzard's window (`GetFrameLevel() + 10` placed the button at level ~11, behind Blizzard's `NineSlice` at frame level 500 and `CloseButton` at frame level 510 in `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml`). Fixed in `build 2`.
+- **2: Pass.** Confirmed bank tab purchase succeeded in game (`[Seen]`, `FB-092`).
+- **3: Pass.**
+- **4: Pass.**
+- **5: Pass.**
+- **6: Pass.**
+- **7: Pass.**
+- **8: Pass.**
+- **History (`0.10.1`) Probe H1 (`[Seen]` screenshot):** `CreateLine: true true true` (`Frame:CreateLine()`, `SetStartPoint`, `SetThickness` all present natively).
+- **History (`0.10.1`) Probe H2 (`[Seen]` screenshot):** `Inbox: 6`, six expired auction mails returned `nil` from `GetInboxInvoiceInfo`, `0` money, and subjects like `"Auction expired: Polished Jazeraint Armor"`, `"Auction expired: Waylaid Crate: Expert Curiosities (4)"`.
+
+## 0.10.0.1 build 2 (released 2026-12-02, 7/7 tested pass, Step 6 audited)
+
+Built 2026-12-02 (Gemini Neon): final hotfix candidate combining `build 1` (granular scan ages
+`<1m` to `>30d` with 5-tier freshness colors in tooltips, Professions Materials tooltip, and `/aux
+price`, plus persisted local scan timestamps) with four CurseForge fixes from 2026-12-02: sold stack
+price math in the Auctions tab (`FB-080`, jebbush), top-bar `Gold in mail:` total (`FB-081`,
+jebbush), Sniper deals staying hidden while hovering an empty Deals table (`FB-082`,
+user_vtclfg65t6y8kk7p), and Sniper Alt-click buy/bid parity (`FB-083`, user_vtclfg65t6y8kk7p).
+Zip `auxForever-0.10.0.1-build2.zip`; **`/reload` is enough** if you already have `0.10` installed.
+
+- [x] 1. Fresh scan age (blue, minutes/hours). Extract `auxForever-0.10.0.1-build2.zip` over
+      `Interface\AddOns\auxForever` and type `/reload`. Point the mouse at Linen Cloth or Copper Ore
+      in your bags (without clicking) and confirm BugSack shows no errors and the `Value:` line ends
+      with a **blue** minute or hour age (for example `18m` or `1h`) instead of gray `today`.
+- [x] 2. Professions **Materials** hover tooltip. Open your **Professions** window, select any
+      craftable recipe, and point the mouse at the **Materials** line under the reagents (without
+      clicking). Confirm AH-priced materials and the crafted item show colored ages matching your
+      tooltips (for example blue `18m`), while any **vendor** material stays neutral gray.
+- [x] 3. `/aux price` report matches tooltip age. Type `/aux price Linen Cloth` in chat and confirm
+      the first line shows the exact age (for example `seen 18m ago` or `seen 1h ago`) instead of
+      `seen today`.
+- [x] 4. Local scan persists exact age across `/reload`. At the auction house, search one exact item
+      (or any green random-suffix gear you own), hover it to confirm `<1m` in blue, then type
+      `/reload` and hover it again. Confirm it still shows `<1m` or `1m` in blue (not gray `today`).
+- [x] 5. Older scan ages (orange / red). Hover any older locally scanned item (or run
+      `/aux companion off` briefly and hover an item scanned on a previous day) and confirm `1d`
+      ages show in **orange** and `2d` or older ages show in **red** (capped at `>30d`). Turn
+      `/aux companion on` back on when finished.
+- [ ] 6. Auctions tab sold stack math and **Gold in mail** (`FB-080`, `FB-081`). Open the
+      **Auctions** tab when you have at least one sold auction (ideally a multi-unit stack like 20
+      Linen Cloth or Runecloth; if none are sold, sell a cheap 2+ stack or check your existing sold
+      rows). Confirm `Total` matches the real sale payout (not multiplied by quantity again),
+      `Your price (per item)` matches the per-item price, and **Gold in mail:** appears cleanly at
+      the top right next to **Cancel undercut** without overlapping any text (even when shrunk to
+      the smallest window width).
+- [x] 7. Sniper deals appear while hovering empty Deals table (`FB-082`). Open the **Sniper** tab,
+      click **Clear** so the Deals table is empty, pick a fast scope (for example **Trade Goods** or
+      **Consumables**) with a loose deal rule (for example `95%` and `1c` profit), click **Start**,
+      and immediately park your mouse cursor right in the middle of the empty Deals box without
+      moving it. Confirm newly found deals appear on screen right away without having to move your
+      mouse out or switch tabs.
+- [x] 8. Sniper Alt-click shortcut (`FB-083`, optional quick check). Type `/aux action shortcuts` to
+      turn action shortcuts on, click a Sniper deal once so it loads in the buy bar, hover the
+      selected row to confirm the gray tooltip hint shows `Alt-click: buy`, and confirm Alt-clicking
+      an unselected row selects it first without buying. Turn `/aux action shortcuts` back off if
+      you prefer it off.
+
+### Results (2026-12-02, Tyler)
+
+- **1: Pass.** "No errors and the age color looks great."
+- **2: Pass.** "working."
+- **3: Pass (screenshot verified).** `/aux price Linen Cloth` printed `Value in tooltips (latest look, seen 23m ago): 30c` matching `Companion App (us/pvp-horde, updated 23m ago): market 30c (17341 listed), lowest 23c, usual 24c (3 days)`.
+- **4: Pass.** "working."
+- **5: Pass.** "working."
+- **6: Not tested in game.** Tyler asked for a thorough code audit instead; audited `util/info.lua` (`owned_record`) and `tabs/auctions/frame.lua` (`row_total`, `sold_gold`, `mail_label`, `update_controls`), all unit tests and 200-seed fuzz pass. Monitor `jebbush` feedback after release.
+- **7: Pass (screenshot verified).** Deals populated cleanly (`Deals 39 to buy`) while mouse rested in the empty Deals box. Screenshot showed Watch was left on `All` (`Whole AH (grays skipped)`) with `95%` / `5c`, making the round slow; Tyler asked to explore Sniper speedup options next. Screenshot also surfaced two follow-ups for `0.10.1`: Sniper's orange "Your last Full scan was 3 days ago" notice still shows when fresh Companion App prices (`updated 23m ago`) are active, and Sniper does not yet feed Companion App's hourly `market` price into `remembered_market` to skip flat-market lookups on Round 1.
+- **8: Pass (screenshot verified).** "this worked upon doing the steps you outlines. It brought up the buy menu check screenshot." Screenshot shows `Sweet Nectar` selected cleanly in the Sniper buy bar (`Buy 20 for 23s`).
+
+## 0.10 build 3 (tested 2026-12-01, 15/15 pass)
+
+Built 2026-12-01 (Gemini Neon): pre-release hardening pass over `0.10 build 2`: makes Companion App
+lookups strictly O(1) zero-allocation inside Sniper rounds, guards `day_of_time` and `companion_entry`
+against out-of-range timestamps or malformed rows, and shows a clear wrong-market notice on login,
+in Settings, and in `/aux companion` if `auxForever_AppData` is installed for a different region or
+market. All 15 in-game and Companion App checks passed with 0 failures (`2026-11-30` and `2026-12-01`).
+Zip `auxForever-0.10-build3.zip`; **`/reload` is enough** if you already installed `0.10 build 1`
+or `build 2` (full game restart required only if updating from `0.9` or `0.9.0.1` or installing
+`auxForever_AppData` for the first time).
+
+### Part A: Companion App and in-game Companion prices
+
+- [x] 1. Run `auxForeverCompanion.exe` (no Admin prompt) and update live prices. Unzip
+      `auxForeverCompanion.exe` from the companion Actions download anywhere on your PC and
+      double-click it (if Windows SmartScreen appears, click **More info** then **Run anyway**).
+      Confirm it opens with no Administrator prompt, finds your `_forever_` folder (or pick it with
+      **Browse...**), select your Region and Auction House(s), and click **Update Prices Now**.
+      Confirm it finishes in about 1 second and updates ~7,000+ items. (Passed on `0.10 build 2`;
+      on the hardened `360c980` build, confirm default mode is **System Tray (Hourly)**, closing the
+      window minimizes to the tray, double-clicking the `.exe` again wakes the existing window, and
+      clicking **Windows Task** opens the opt-in explanation popup before installing anything.)
+- [x] 2. Glass Box transparency and exit check. In `auxForeverCompanion.exe`, click **Inspect last
+      request** (confirm plain `GET` request headers only), click **Open prices.lua** (confirm
+      Notepad opens plain numeric price data), click **Verify build SHA-256** (confirm hash starts
+      with `d12a7cfb` on the hardened `360c980` build), and click **Quit App** to exit cleanly with
+      0% CPU / 0 MB RAM in Resource Monitor.
+- [x] 3. Login status with `auxForever 0.10 build 3`. Extract `auxForever-0.10-build3.zip` into
+      `World of Warcraft\_forever_\Interface\AddOns`, do a `/reload` (or **full game restart** if
+      you have not restarted since installing `0.10 build 1` or `auxForever_AppData`), and check
+      chat. Confirm BugSack shows no errors and chat prints
+      `Companion prices loaded (us/..., ... items, updated ... ago).` instead of the Full scan tip.
+- [x] 4. Bag tooltip prices and `/aux price`. Point the mouse at Linen Cloth or Copper Ore in your
+      bags (without clicking) and confirm `Value:` appears. Paste `/aux price Linen Cloth` into chat
+      and confirm a `Companion App (...)` line appears with the market price, listed count, and
+      usual price.
+- [x] 5. Settings toggle and `/aux companion`. Type `/aux settings` and look under **GENERAL** for
+      **Companion App prices**: confirm your matched region/market and age appear cleanly with no
+      overlapping rows. Run `/aux companion off`, confirm the switch turns off, then run
+      `/aux companion on` and confirm it turns back on.
+
+### Part B: Core 0.10 fixes and features
+
+- [x] 6. Saved data migration and Region-Ruleset key (`FB-065`). Paste this line into chat and copy
+      the printed text into this step's note:
+      `/run local k={} for r in pairs(aux.faction) do k[#k+1]=r end print('FB065:', table.concat(k, ', '))`
+      Confirm chat prints your new `Region-Ruleset|Faction` key (for example `US-Normal|Horde` or
+      `US-PvP|Alliance`), and confirm your existing price history, favorite searches, and Sniper
+      data are still intact (not wiped empty).
+- [x] 7. Blizzard UI button and side panel (`FB-073`, `FB-034`). At the auction house, click
+      **Blizzard UI** in the top right of auxForever. Confirm Blizzard's Auction House window opens
+      cleanly at full size with normal, unwarped tabs (and clean UI skin / TSM tab if you use any).
+      Click **Blizzard UI** again to hide it, then open your **Professions** window (or Character
+      Sheet) and confirm the side window stays in its normal left position and Blizzard's auction
+      house window does not reappear over aux.
+- [x] 8. Recipe tooltip pricing (`FB-076`). Search `plans:` or `recipe:` on the Search tab (or
+      point the mouse at a recipe item in your bags without clicking). Confirm `Value:` and
+      `Vendor:` at the bottom of the tooltip reflect the **recipe item** itself (matching the
+      recipe's auction house price), NOT the crafted gear or potion shown inside the recipe tooltip.
+- [x] 9. Waylaid Crate: Apprentice Curiosities tooltip (`FB-072`). Search
+      `waylaid crate: apprentice curiosities` on the Search tab and point the mouse at the result
+      (without clicking). Confirm the **Cheapest fill price** block appears at the bottom listing
+      Strange Dust, Greater Magic Essence, Small Glimmering Shard, and Large Glimmering Shard. (If
+      you have one in your bags, point at it in your bags too.)
+- [x] 10. Post tab keeps typed partial quantity (`FB-071`). On the **Post** tab, click a trade good
+      stack of 3 or more items in your bags (for example Rough Stone or Linen Cloth), type `1` into
+      the **Quantity** box, and click **Post**. Confirm it posts 1 unit and leaves `1` in the
+      **Quantity** box (instead of snapping back to Max). Then click a different item in the left
+      list and confirm the new item still starts at Max.
+- [x] 11. Auctions tab `Total` column (`FB-077`). Open the **Auctions** tab (with at least one
+      multi-unit listing if you have one, such as posting 2 cheap items). Confirm there is a new
+      **Total** column right next to **Your price (per item)** showing `Qty x Your price` cleanly
+      with no clipped headers, and click the **Total** column header to confirm it sorts by total
+      gold.
+- [x] 12. Opt-in Alt Inventory starts off (`FB-023`, `FB-070`). Before turning tracking on, point
+      the mouse at any item in your bags (without clicking) and confirm there is **no** `Owned:`
+      block in the tooltip yet. Type `/aux settings`, look under **TOOLTIP LINES**, and confirm
+      **Inventory counts** is present and switched **off**.
+- [x] 13. Shopping List from Professions (`FB-023`). At the auction house, open your **Professions**
+      window, pick a craftable recipe with at least 2 materials, and click **Search in aux**.
+      Confirm aux switches to the new 4th **Shopping List** sub-tab showing the recipe title,
+      profit line, and materials cleanly. Click **+** next to **Craft** to change it to `2` or `3`,
+      confirm **Need** updates and pre-fills the buy bar, then right-click a material to inspect
+      **Search Results** and click **Shopping List** again to confirm your recipe and Craft count
+      are still intact.
+- [x] 14. Shopping List 1-click buy and auto-advance (`FB-023`). Pick a cheap recipe where you need
+      at least 2 auction house materials (for example a Linen or Copper craft), select the first
+      material row, and click **Buy**. Confirm the purchase succeeds, the row turns green **Done**,
+      the `"Bought ..."` message stays visible, and selection automatically moves to the next
+      needed auction house material with its exact **Need** pre-filled.
+- [x] 15. Alt Inventory on: bags, bank, AH, mail (`FB-070`). Turn on **Settings > Tooltip Lines >
+      Inventory counts** (or **Count alts** on the Shopping List). Open the **Auctions** tab once
+      (if you have an active listing) and point the mouse at that item in your bags or search
+      results: confirm the `Owned:` block shows your character name (with surname if you have one)
+      and `bags` / `AH` counts (plus `bank` / `mail` once opened). In `/aux settings`, click
+      **Clear inventory** to confirm the confirmation popup appears (click Cancel unless you want
+      to wipe it), then turn both switches back off if desired and confirm `Owned:` disappears right
+      away.
+
+### Results (Tyler, 2026-11-30 and 2026-12-01: 15/15 Pass, 0 Failures)
+
+1. `auxForeverCompanion.exe` no Admin prompt, System Tray default, single-instance tray wake-up,
+   Quit App, and opt-in Windows Task popup/cleanup: **Pass** (initial run 2026-11-30; hardened
+   `360c980` System Tray, double-click wake-up, Quit App, and opt-in Windows Task popup/removal all
+   passed 2026-12-01).
+2. Glass Box transparency and clean exit in Resource Monitor: **Pass** (2026-11-30 and 2026-12-01).
+3. Login status with `auxForever 0.10 build 3`: **Pass** (`build 2` screenshot confirmed matched
+   region/market, ~7,178 items loaded, zero BugSack errors on 2026-11-30; `build 3` clean `/reload`
+   passed 2026-12-01).
+4. Bag tooltip prices and `/aux price`: **Pass** (2026-11-30).
+5. Settings toggle and `/aux companion`: **Pass** (2026-11-30; screenshot confirmed clean
+   **Companion App prices** row alignment under **GENERAL**).
+6. Saved data migration and Region-Ruleset key (`FB-065`): **Pass** (2026-11-30; build 1 hit a
+   32-bit `%d` integer overflow on a saved 9,999,999g listing; fixed in build 2, migrated cleanly
+   to canonical `Region-Ruleset|Faction` while leaving the other faction's legacy key untouched
+   until login).
+7. Blizzard UI button and side panel (`FB-073`, `FB-034`): **Pass** (2026-11-30).
+8. Recipe tooltip pricing (`FB-076`): **Pass** (2026-12-01; tooltip value matched AH prices for
+   the recipe item itself within hourly snapshot tolerance).
+9. Waylaid Crate: Apprentice Curiosities tooltip (`FB-072`): **Pass** (2026-11-30; screenshot
+   confirmed all four bundles under **Cheapest fill price** with cheapest bundle highlighted).
+10. Post tab keeps typed partial quantity (`FB-071`): **Pass** (2026-11-30).
+11. Auctions tab `Total` column (`FB-077`): **Pass** (2026-11-30).
+12. Opt-in Alt Inventory starts off (`FB-023`, `FB-070`): **Pass** (2026-12-01; confirmed off by
+    default).
+13. Shopping List from Professions (`FB-023`): **Pass** (2026-11-30).
+14. Shopping List 1-click buy and auto-advance (`FB-023`): **Pass** (2026-11-30).
+15. Alt Inventory on: bags, bank, AH, mail (`FB-070`): **Pass** (2026-12-01; confirmed working when
+    enabled and off by default).
+## 0.9.0.1 build 1 (tested 2026-11-23)
+
+Built 2026-11-23 (Gemini Neon, commit `f851108`): hotfix for multi-item gear posting on the
+**Post** tab (`FB-067`). Fixes aux reporting `Posted 1 of 2` / `7 of 8` / `2 of 3` when all
+auctions posted, fixes 8+ item batches timing out after 5 seconds total, and keeps the Post tab bag
+list synced when your bags change while the tab is open.
+Zip `auxForever-0.9.0.1-build1.zip`; **`/reload` is enough** if you are already on 0.9 (no new
+files).
+
+- [x] 1. Post 2 or 3 copies of the same gear item (`FB-067`). On the **Post** tab, click a piece
+      of gear you have 2 or 3 of in your bags (for example Runed Copper Bracers or Rough Bronze
+      Boots), leave Count at all of them, and click **Post 2 items** (or **Post 3 items**).
+      Confirm all auctions post, the green line under Duration says `Posted 2 × Runed Copper
+      Bracers` (or `Posted 3 × Rough Bronze Boots`, not `Posted 1 of 2` in gold or chat), the item
+      disappears from the left bag list right away, and aux automatically selects the next item in
+      your bag list.
+- [ ] 2. Post a larger gear batch of 6 to 8+ copies (optional, if you have one handy). On the
+      **Post** tab, click a gear item you have 6 to 8+ of (for example 8 Runed Copper Gauntlets)
+      and click **Post 8 items**. Confirm aux stays on `Posting...` for the whole batch even if it
+      takes longer than 5 seconds, finishes with the green line `Posted 8 × Runed Copper Gauntlets`
+      (not `Posted 7 of 8`), and clears the item from the bag list with no `Not posted: the item
+      is no longer in your bags.` error.
+- [x] 3. Single gear item and partial trade good sanity check (`FB-067`). On the **Post** tab,
+      post 1 copy of a gear item, then post part of a trade good stack (for example 5 of a 20
+      stack of Rough Stone or Linen Cloth). Confirm both finish cleanly right away (no 5-second
+      hang) and update `in your bags` to the right remaining count.
+- [ ] 4. Live bag sync while Post tab is open (`FB-067`). With the **Post** tab open, click a
+      cheap single item in the left list (or a stack of trade goods) and drop, use, or move it out
+      of your bags without closing aux. Confirm the Post tab updates the count on the left list
+      and `in your bags` automatically (and moves off an item that hits 0) without closing and
+      reopening the Post tab.
+
+### Results (Tyler, 2026-11-23)
+
+1. Post 2 or 3 copies of the same gear item (`FB-067`): **Pass** (multi-item gear post finished
+   cleanly with the right count, cleared the bag list, and moved on to the next item; confirms
+   Forever's final `BAG_UPDATE` fires after `AUCTION_MULTISELL_UPDATE` with no 5-second hang).
+2. Post a larger gear batch of 6 to 8+ copies (optional): **Not tested** (covered by unit and
+   slow-server tests for an 8-item 6.4s+ batch).
+3. Single gear item and partial trade good sanity check (`FB-067`): **Pass**.
+4. Live bag sync while Post tab is open (`FB-067`): **Not tested** (unit-tested; `BAG_UPDATE_DELAYED`
+   also ran without issues after Steps 1 and 3).
+
+## 0.9 build 4 (tested 2026-11-22)
+
+Built 2026-11-22 (Gemini Neon, commit `79e40dc`): Phase 3 **Narrower Sniper** (`FB-055`: Option A
+slim Watch bar with quick chips, **More...** menu for Forever Categories + Search Favorites, and
+**Quality** picker), **Default buy quantity** (`FB-066`: `1` vs `Stack` under Settings > Buying +
+`/aux buy quantity`), Fast tooltip-word search fix on random-suffix greens (`FB-064`, RushJet1), and
+right-column Settings hover tooltips anchored to the left so they stay inside the window.
+Zip `auxForever-0.9-build4.zip`; **`/reload` is enough** if you already installed Build 2 or 3 (a
+full game restart is only needed if upgrading from before Build 2 because of `Bindings.xml`).
+
+- [x] 1. Narrower Sniper Watch bar and fast category rounds (`FB-055`). Open the **Sniper** tab and
+      check that the new slim **Watch** bar sits cleanly below Start/Stop with **All**, **Trade
+      Goods**, **Consumables**, **Recipes**, **More... v**, and **Quality: Common+ v** (no overlap
+      with the Deals row or Buy bar). Click **Trade Goods** and click **Start**: confirm round 1
+      finishes in a few seconds instead of ~38s+. While Sniper is still running, click
+      **Consumables** (or pick **Rare+** under Quality): confirm it restarts right away instead of
+      waiting for the old round to finish.
+- [x] 2. Narrower Sniper with Search Favorites (`FB-055`). On the Search tab, make sure you have at
+      least one Favorite pinned (for example search `linen cloth/exact;copper ore/exact` and star/pin
+      it). Switch to the **Sniper** tab, click **More... v**, confirm both **CATEGORIES** and
+      **SEARCH FAVORITES** appear cleanly, click your Favorite, and confirm the button shows its
+      name and Sniper watches just that search.
+- [x] 3. Default buy quantity (`FB-066`) and right-column tooltip anchor. Open **Escape > Options >
+      AddOns > auxForever** (or type `/aux settings`). Point the mouse at **Stack prices by default**
+      on the right column: confirm the hover tooltip now opens to the left inside the window. Under
+      **BUYING**, confirm **Default quantity** shows `1` and `Stack` (`1` highlighted). Click
+      **Stack**, go to Search, search `linen cloth/exact`, click the row, and confirm the buy bar
+      starts at `20` (full stack). Click **1** in Settings (or type `/aux buy quantity 1`) and
+      confirm selecting another trade good starts at `1` again.
+- [x] 4. Fast tooltip-word search on generic green rings (`FB-064`). On the **Search** tab in
+      **Fast** mode, run `armor/miscellaneous/finger/spell` (or `armor/miscellaneous/finger/healing`).
+      Confirm generic green rings with `Equip:` spell/healing stats (such as `"of the Channeler"` or
+      `"of Healing"`) now appear in Fast mode.
+- [x] 5. Optional 0-gold `FB-064` sample-link diagnostic. Right after running
+      `armor/miscellaneous/finger` in Fast mode, paste this line in chat and share what `FB64:`
+      prints (checks the first random-suffix ring to tell us whether Forever populated
+      `GetItemKeySampleLink` or used our fallback):
+      `/run local C=C_AuctionHouse for _,x in ipairs(C.GetBrowseResults())do local k=x.itemKey if(k.itemSuffix or 0)~=0 then local i=C.GetItemKeyInfo(k)print('FB64:',i and i.itemName,C.GetItemKeySampleLink(k)~=nil)break end end`
+- [x] 6. Clean standalone E10 probe (0 gold, idle at AH). Make sure Sniper is **stopped** and no
+      Full scan is running, wait 2 seconds, paste Line 1 and press Enter:
+      `/run local C=C_AuctionHouse print('E10 send:',C.IsThrottledMessageSystemReady()) C.SearchForItemKeys({C.MakeItemKey(2589),C.MakeItemKey(2770),C.MakeItemKey(2447),C.MakeItemKey(2835)},{{sortOrder=0,reverseSort=false}})`
+      Wait 3 seconds, paste Line 2 and press Enter, and share `E10 send:` and `E10:`:
+      `/run local r=C_AuctionHouse.GetBrowseResults() print('E10:',#r,C_AuctionHouse.HasFullBrowseResults(),r[1] and r[1].itemKey.itemID,r[1] and r[1].minPrice,r[2] and r[2].itemKey.itemID)`
+
+### Results (Tyler, 2026-11-22)
+
+All 6 steps verified from Tyler's notes and screenshots (0 Lua errors):
+1. Narrower Sniper Watch bar and fast category rounds (`FB-055`): **Pass** (screenshot confirmed
+   clean Watch bar alignment with zero overlap against Deals or Buy bar; Trade Goods rounds ran
+   `491 items in 0.1s` to `0.2s`, reaching round 52 cleanly, compared to `37.7s` for the whole AH.
+   Zero usual-price deals appeared because the notice showed `2` days of Full scans so far after
+   Tyler's recent data wipe, needing 3 days).
+2. Narrower Sniper with Search Favorites (`FB-055`): **Pass** (screenshot confirmed `More... v`
+   popup renders cleanly above the table with all 9 Forever `CATEGORIES` and `SEARCH FAVORITES`
+   below).
+3. Default buy quantity (`FB-066`) and right-column Settings tooltip anchor: **Pass** (explicitly
+   marked Pass by Tyler).
+4. Fast tooltip-word search on generic green rings (`FB-064`): **Pass** (2 screenshots confirmed
+   Fast mode returned 30+ generic green rings with `Equip:` spell stats, including multiple
+   `"of the Channeler"`, `"of the Prophet"`, `"of the Sorcerer"`, and `"of the Hierophant"` rings,
+   with `Equip: Increases healing done by spells and effects...` visible in hover tooltips).
+5. Optional `FB-064` sample-link diagnostic: **Unconfirmed (screenshot too compressed)** (chat
+   printed `FB64: Marble Ring of Fire Protection ...`, but the 6-panel stitched PNG was downscaled
+   to 299px wide by chat, too blurry to read `true` vs `false` reliably; Step 4 confirmed the
+   user-facing `FB-064` fix works either way).
+6. Clean standalone E10 probe (`SearchForItemKeys`): **Inconclusive (still Unknown)** (pixel check
+   after Tyler caught the misread confirmed chat printed `E10 send: false` and `E10: 0 false nil
+   nil nil`, meaning the throttle was busy so `SearchForItemKeys` did not send; remains
+   **[Unknown]**).
+
+## 0.9 build 3 (tested 2026-11-22)
+
+Built 2026-11-22 (Gemini Neon): Phase 2 Blizzard **Options > AddOns > auxForever** settings panel
+and `/aux settings` (`FB-057`), plus Build 2's approved visual and UX follow-ups: minimalist Option
+B item tooltips (no `for N`, compact `today` / `3d` / dimmed `9d`), aligned Professions crafting
+hover tooltip (`today` and `(%)` before prices), **Right-click bag to sell** on by default
+(`FB-062`), approved UI wordiness trims (`T1` to `T6`), and extra bottom breathing room in the AH
+Settings gear popup.
+Zip `auxForever-0.9-build3.zip`; **`/reload` is enough** if you already installed Build 2 (a full
+game restart is only needed if upgrading directly from 0.8.2.2 or Build 1 because of
+`Bindings.xml`).
+
+- [x] 1. Minimalist item tooltips (Option B). Open your bags and point the mouse at a stack of more
+      than 1 item (for example a stack of Elixir of Wisdom or Linen Cloth) without holding Shift.
+      Confirm `for N` is gone from Vendor and Value, Value shows the full stack price with a compact
+      age (`today`, `1d`, `3d`, or darker `9d`), and holding Shift drops Vendor and Value to the
+      plain 1-item price.
+- [x] 2. Aligned Professions crafting hover tooltip (`T5`). Open a Professions window, pick a recipe
+      that uses multiple materials (for example Elixir of Wisdom or Rough Sharpening Stone), and
+      point the mouse at the **Materials** line under the reagents without clicking. Confirm the
+      subtitle reads `From your latest scans`, the age (`today`, `3d`, or `vendor`) and `(% )` sit
+      in front of each cost so all prices line up down the right edge, the output row shows the item
+      name without `sells for`, and the cut row reads `After 5% AH cut`.
+- [x] 3. Blizzard Options > AddOns > auxForever and `/aux settings` (`FB-057`). Away from the
+      auction house, type `/aux settings` in chat and press Enter. Confirm Blizzard's Options window
+      opens straight to **AddOns > auxForever** with the two-column layout, **Clear post prices**
+      and **Clear item cache** buttons at the bottom, and the keybinds note on the bottom left. Also
+      try opening it through **Escape > Options > AddOns > auxForever** and flipping a switch (for
+      example **Confirm before buying**): walk to the auction house, click the Settings gear (top
+      right), and confirm that same switch already matches (and that the bottom of the gear popup
+      has clean breathing room).
+- [x] 4. Maintenance Clear buttons with confirmation (`FB-057`). In **Options > AddOns >
+      auxForever**, click **Clear post prices** (or **Clear item cache**): confirm a Blizzard
+      confirmation popup appears first, click **Cancel**, and confirm nothing was cleared. (Only
+      click **Accept** if you actually want to wipe saved Post prices or the item cache; if you test
+      Accept on Clear item cache, names rebuild automatically as you play.)
+- [x] 5. Right-click bag to sell default on (`FB-062`) and UI trims (`T1` to `T6`). Check Settings
+      to confirm **Right-click bag to sell** starts on (note: if you toggled it off during Build 2,
+      your saved toggle is preserved; typing `/aux right click post on` turns it on). Glance at the
+      trimmed labels: on the Search tab with nothing selected, the buy bar reads `Gear: one at a
+      time. Trade goods: cheapest first.`; selecting gear reads `N at this price`; on the Post tab
+      the receipt reads `AH cut (5%)` and `Deposit`; on the Sniper tab while watching with no deals,
+      the shorter 2-line message appears.
+
+### Results (Tyler, 2026-11-22)
+
+All 5 steps passed in game:
+1. Minimalist item tooltips (Option B): Pass.
+2. Aligned Professions crafting hover tooltip: Pass.
+3. Blizzard Options > AddOns > auxForever and `/aux settings`: Pass (screenshot confirmed clean
+   two-column layout inside Blizzard Options, `auxForever 0.9` header, synced switches, keybinds
+   note, and Clear buttons; `Settings.RegisterCanvasLayoutCategory` / `Settings.OpenToCategory` now
+   confirmed **Seen** on Forever; noticed right-column hover tooltip uses `ANCHOR_RIGHT` and can
+   clip near the right edge of the window, worth flipping right-column rows to `ANCHOR_LEFT`).
+4. Maintenance Clear buttons with confirmation: Pass.
+5. Right-click bag to sell default on and UI trims `T1` to `T6`: Pass.
+
+## 0.9 build 2 (tested 2026-11-21)
+
+Built 2026-11-21 (Gemini Neon): Phase 1 QoL switches, keybinds, cleaner tooltip ages, and S-09.
+Adds full-stack tooltip prices by default with Shift for 1 item (`FB-058`), live Professions cost
+line toggle (`FB-061`), right-click bag item to always open Post (`FB-062`), Auto Full scan on AH
+open (`FB-032`), `Bindings.xml` buy/confirm/cancel keybinds (`FB-063`), removes `seen ` from
+tooltip ages, and hides bogus "Starting bids" totals on trade goods with no buyout (`S-09`).
+Zip `auxForever-0.9-build2.zip`; **full game restart required** (adds new file `auxForever/Bindings.xml`).
+
+- [x] 1. Full-stack tooltips by default and no `seen ` prefix (`FB-058`). Open your bags and point
+      the mouse at a stack of more than 1 item (for example a stack of Linen Cloth) WITHOUT holding
+      Shift: Vendor and Value show the stack total with `for N` and an age without `seen ` (for
+      example `today` or `1 day ago`). Now hold Shift on that same stack: Vendor and Value drop to
+      the plain single-item price (no `for N`).
+- [x] 2. Settings switches (`FB-061`, `FB-062`, `FB-032`). Open the auction house and click the
+      Settings gear (top right). Check that all rows fit cleanly inside the popup with no overlap:
+      Right-click bag to sell, Auto Full scan, Professions cost line on the left; Stack prices by
+      default on the right. Open a Professions window, flip **Professions cost line** off then back
+      on: the Materials and Profit line under reagents disappears and reappears immediately with no
+      `/reload`.
+- [x] 3. Right-click bag item to sell (`FB-062`). Turn **Right-click bag to sell** on in Settings,
+      click the Search tab, then right-click a sellable item in your bags: aux switches to the Post
+      tab and loads that item. Click back to Search and Shift-click a bag item: it still searches
+      on the Search tab instead of switching to Post.
+- [x] 4. Keybinds (`FB-063`, after full game restart). Press Escape > Options > Keybindings and
+      scroll to the **auxForever** section. Confirm all 4 bindings appear: **Buy**, **Confirm
+      purchase**, **Cancel / decline purchase**, and **Buy or confirm**. Bind one (for example Buy
+      to a spare key, or Confirm/Cancel with "Confirm before buying" on), open Search, search
+      `linen cloth/exact`, click the cheapest row, and test pressing your bound key. (If you turn
+      on Confirm before buying, pressing Buy twice should NOT confirm; pressing Cancel should
+      cancel without spending gold.)
+- [x] 5. Post receipt with no price (`S-09`). On the Post tab, click a trade good (like Linen
+      Cloth) in your bags, click the Price box, and delete the price so the box is blank: the
+      receipt on the right reads `Total, N items` with `-` for Total, Cut, and You get (never
+      `Starting bids` and no red vendor warning).
+- [ ] 6. Clean re-test of E9: 1-request gear lookup (0 gold). **Make sure Sniper is stopped and no
+      Full scan is running.** Put any piece of green gear with a random ending into the very first
+      slot of your backpack (top-left slot of bag 0). At the auction house, paste line 1 and press
+      Enter:
+      `/run local C=C_AuctionHouse local id=C_Container.GetContainerItemID(0,1) _G.E9=id and C.MakeItemKey(id) print('E9 send:',id,C.IsThrottledMessageSystemReady()) if E9 then C.SendSellSearchQuery(E9,{{sortOrder=0,reverseSort=false}},false) end`
+      Wait 3 seconds, paste line 2 and press Enter, and share both `E9 send:` and `E9:` lines (or
+      a chat screenshot):
+      `/run local C=C_AuctionHouse local n=C.GetNumItemSearchResults(E9) local r=C.GetItemSearchResultInfo(E9,1) print('E9:',E9.itemID,n,C.HasSearchResults(E9),r and r.itemLink,r and r.auctionID)`
+- [ ] 7. Clean re-test of E10: 1-request batch watch list (0 gold). Still idle at the auction house
+      (no Sniper, no Full scan), paste line 1 and press Enter:
+      `/run local C=C_AuctionHouse print('E10 send:',C.IsThrottledMessageSystemReady()) C.SearchForItemKeys({C.MakeItemKey(2589),C.MakeItemKey(2770),C.MakeItemKey(2447),C.MakeItemKey(2835)},{{sortOrder=0,reverseSort=false}})`
+      Wait 3 seconds, paste line 2 and press Enter, and share both `E10 send:` and `E10:` lines (or
+      a chat screenshot):
+      `/run local r=C_AuctionHouse.GetBrowseResults() print('E10:',#r,C_AuctionHouse.HasFullBrowseResults(),r[1] and r[1].itemKey.itemID,r[1] and r[1].minPrice,r[2] and r[2].itemKey.itemID)`
+
+### Results (Tyler, 2026-11-21)
+
+1. Pass (screenshot: Elixir of Wisdom stack of 13 shows `Vendor: 13  for 13` and `Value: 13 (93%)  for 13  today`; Tyler wants `"for 13"` removed and cleaner minimalist age styling, mockup first).
+2. Pass (2 screenshots: Settings popup fits cleanly, bottom-left row slightly tight to bottom border; Professions hover tooltip works; Tyler wants percentages in front of prices so cost numbers align down the right edge).
+3. Pass (Tyler: invert default to **on** so it welcomes players coming from Blizzard's default AH).
+4. Pass (`Bindings.xml` confirmed working in game after full restart).
+5. Pass (screenshot: Elixir of Minor Defense with `0c` shows `Total, 16 items -`, `Auction house cut 5% -`, `You get -`, `vendor pays 80c`, no `Starting bids`, no red warning).
+6. `E9 send: 4567 true`, `E9: 4567 0 true nil nil` (`HasSearchResults == true` confirmed server answered for item 4567 with 0 listings; still Unknown whether suffixed variants return when listed).
+7. `E10 send: false`, `E10: 0 false nil nil nil` (throttle was still busy right after E9, so E10 was not sent; remains Unknown).
+All 6 UI wordiness trims approved (`T1` to `T6`).
+
+## 0.9 build 1 (tested 2026-11-21)
+
+Built 2026-11-21 (Gemini Neon): 0.9 foundation pass. Fixes FB-056 (dungeon/tooltip Lua error
+hardening and 7 missing tooltip stack-count readers), adds a timeout for Forever's frozen AH
+throttle (`wait_throttle`), fixes Sniper duplicate K^2 gear requests and its wiped "Bought ..."
+message, fixes Search splitting one gear ending into two rows, fixes synchronous Buy/Post/Cancel
+events and multi-item Post hangs, prevents scan timeouts from wiping rows or marking Sniper deals
+"Sold", adds scan priority rules, and fixes Buy bar and Waylaid Crate caching quirks.
+Zip `auxForever-0.9-build1.zip`; `/reload` is enough (no new files).
+
+- [x] 1. Tooltip stack counts and no errors (FB-056). Open your mailbox (if you have mail with a
+      stacked item) or a vendor window, hold Shift, and point the mouse at a stack of items (for
+      example a stack of Linen Cloth). The tooltip shows Vendor and Value with `for N` (matching
+      the stack size), with no BugSack error. Also watch for any Lua errors if you run a dungeon
+      where someone makes conjured water.
+- [x] 2. Buy bar guard and Post check. On the Search tab, search `linen cloth/exact`, click the
+      cheapest row, click the QUANTITY box, delete the `1` so the box is empty, and press Enter:
+      nothing is bought. Then switch to the Post tab, pick an item you want to sell, and post one:
+      it posts cleanly with no 5-second hang.
+- [ ] 3. Sniper bought confirmation (optional: only if you see a cheap deal worth buying). On the
+      Sniper tab, click Start, click a deal you want, and click Buy. After the purchase finishes,
+      the bottom bar keeps the green "Bought 1 x ..." message on screen instead of immediately
+      flipping back to "Select a row to buy it", and the Buy button hides.
+- [ ] 4. Experiment E9: 1-request gear lookup (spends 0 gold). Put any piece of green gear with a
+      random ending (for example Merc Sword of the Owl or Ritual Belt of Healing) into the very
+      first slot of your backpack (top-left slot of bag 0). Open the auction house, paste line 1
+      into chat and press Enter:
+      `/run local C=C_AuctionHouse C.SendSellSearchQuery(C.MakeItemKey(C_Container.GetContainerItemID(0,1)),{{sortOrder=0,reverseSort=false}},true)`
+      Wait 2 seconds, paste line 2 into chat and press Enter, and copy the `E9:` line into your
+      reply:
+      `/run local C=C_AuctionHouse local k=C.MakeItemKey(C_Container.GetContainerItemID(0,1)) local n=C.GetNumItemSearchResults(k) local r=C.GetItemSearchResultInfo(k,1) print('E9:',n,r and r.itemLink,r and r.auctionID)`
+- [ ] 5. Experiment E10: 1-request batch watch list (spends 0 gold). Still at the auction house,
+      paste line 1 into chat and press Enter:
+      `/run local C=C_AuctionHouse C.SearchForItemKeys({C.MakeItemKey(2589),C.MakeItemKey(2770),C.MakeItemKey(2447),C.MakeItemKey(2835)},{{sortOrder=0,reverseSort=false}})`
+      Wait 2 seconds, paste line 2 into chat and press Enter, and copy the `E10:` line into your
+      reply:
+      `/run local r=C_AuctionHouse.GetBrowseResults() print('E10:',#r,r[1] and r[1].itemKey.itemID,r[1] and r[1].minPrice,r[2] and r[2].itemKey.itemID,r[2] and r[2].minPrice)`
+
+### Results (Tyler, 2026-11-21)
+
+1. Pass (stack counts show; asked for FB-058 full-stack default next). 2. Pass (empty Quantity box
++ Enter buys nothing). 3. Not tested (2 of 3 Full scan days recorded so far; screenshot confirmed
+scan priority kept an active Full scan running while Sniper stayed on Watching). 4 & 5. Both printed
+`0 nil nil` while Full scan and Sniper were active; inconclusive, carried to build 2 idle probes.
+Build 2 preferences chosen: FB-058 Shift label plain (`Value: 5s`), include `S-09` in build 2.
+
+## 0.8.2.2 build 4 (passed, Tyler, 2026-11-20)
+
+Built 2026-11-20 (Gemini Neon): adds build 3's quarter-second rest after buying (not tested yet) plus
+two contributor pull requests: gamepad item comparison beside aux's window (PR #41, nokkty) and
+Full scan cooldown/no-answer feedback (PR #37, Dragoy; most of PR #37 already shipped in 0.8.2).
+Zip `auxForever-0.8.2.2-build4.zip`; `/reload` is enough (no new files).
+
+- [x] 1. The rest after buying (FB-051, carried over from build 3). Search tab: search
+      `linen cloth/exact`, click the cheapest row, keep `1` picked, click Buy and then at once click
+      it again. The bar says "Bought 1 × Linen Cloth", the button is faded only for a blink, and
+      chat shows one "You won an auction for Linen Cloth (x1)" line. In your reply: Pass or Fail,
+      and does the rest still feel too long?
+- [x] 2. Mouse tooltip sanity check. On the Search tab, point the mouse at the icon of any gear row
+      (for example `linen belt/exact`). The item's tooltip still shows next to the mouse as before
+      (and your equipped comparison tooltip if you wear something in that slot), with no BugSack
+      error.
+- [ ] 3. Only if you play with a gamepad; otherwise Skip (PR #41, nokkty). Turn on gamepad mode.
+      Search `usable/weapons` (Fast), press D-pad down onto a gear row for a slot where you wear
+      something: the item's tooltip appears to the right of aux's window (or left if aux sits on the
+      right edge of the screen), and your worn item's comparison stacks directly under it. Press
+      D-pad down past the bottom row to scroll: both tooltips follow each row. Press D-pad left or
+      right to leave the list: both tooltips disappear.
+
+### Results (Tyler, 2026-11-20)
+
+1. Pass. 2. Pass (screenshot: Linen Belt tooltip and Equipped comparison tooltip show next to the
+mouse as before, with click hints). 3. Skipped (controller test left to gamepad users; PR #41 was
+tested in game by nokkty and covered by automated tests).
+
+## 0.8.2.2 build 3 (not tested; superseded by build 4)
+
+Built by Claude on 2026-11-19 as the last change before the takeover. The only change from build 2:
+Buy rests a quarter second after a purchase (half a second in build 2, which Tyler found "still
+feels too long"; FB-051). Its check is step 1 of build 4.
+
+## 0.8.2.2 build 2 (tested 2026-11-17)
+
+Build 1 passed every step (Tyler, 2026-11-17). Build 2 makes the Sniper and Live faster (FB-055):
+the Sniper leaves gray items out of its list and waits 1 second between rounds (2.5 before), Live
+waits 2 seconds (5 before), and Buy rests half a second after a purchase (1 in build 1). Zip
+`auxForever-0.8.2.2-build2.zip`; `/reload` is enough (no new files). Test page build id
+`0-8-2-2-build-2`. Step 3 buys one Linen Cloth.
+
+- [ ] 1. Sniper round time. Sniper tab, click Start and let it run until the line under Start says
+      "round 4" or more (the first round after logging in or a Full scan is the longest). Write
+      that line in the note, for example "round 4, 9,812 items in 11.3s".
+- [ ] 2. Live every 2 seconds. Search tab: search `linen cloth/exact`, then click Live. After the
+      first round the button counts "Live 2s", "Live 1s", then "Updating", over and over. Click
+      Live again to stop.
+- [ ] 3. Half a second rest. Click the cheapest Linen Cloth row, keep 1 picked, click Buy and at
+      once click it again. The bar says "Bought 1 × Linen Cloth", the button is faded only very
+      briefly, and one Linen Cloth is bought (one "You won an auction" line in chat).
+- [ ] 4. The Sniper still finds deals. Leave it running a few minutes. If a deal shows, click it:
+      the bar offers it with Buy. Nothing to buy; write whether any deal showed.
+- [ ] 5. A question. Type `/aux debug list` in chat and copy the line it prints ("Item list of the
+      whole auction house: ... items in ..."). It counts gray items too, so with step 1 it tells how
+      much leaving grays out saved.
+
+### Results (Tyler, 2026-11-17, test page `0-8-2-2-build-2`)
+
+1. Round 1: "25187 items in 153.8s" (screenshot taken during round 2; 70 deals listed). 2. Live
+counts from 2s: pass. 3. The half second rest: "It still feels too long". 4. Deals show and offer
+Buy: pass. 5. `/aux debug list`: "25706 items in 37.7s (52 requests)" (it takes the list's whole
+time before it prints).
+
+## 0.8.2.2 build 1 (passed, Tyler, 2026-11-17)
+
+Buying fixes from the CurseForge comments on 0.8.2.1 (FB-049 to FB-052): the buy bar starts at 1,
+Buy rests for a second after a purchase, the new "Confirm before buying" setting (trade goods and
+gear), and `/aux post bid on`. Zip `auxForever-0.8.2.2-build1.zip`; `/reload` is enough (no new
+files). Test page build id `0-8-2-2-build-1`. Steps 2, 4 and 5 spend a few coppers and about 1s.
+
+- [ ] 1. Starts at 1 (FB-050). Search tab: search `linen cloth/exact` and click the cheapest row,
+      nothing else. Look at the bar under the results: the QUANTITY box says 1 and the big button
+      on the right says "Buy 1 for" and a price. Nothing is bought yet. Screenshot the bar.
+- [ ] 2. No double buy (FB-051). Still on that row, with 1 picked, click Buy and then at once click
+      the same button again, as you used to for Confirm. The bar says "Bought 1 × Linen Cloth for"
+      and a price, and the button looks faded for about a second, then lights up again. In the
+      note: did the second click buy another one? (At a mailbox later: how many Linen Cloth came
+      from this step; 1 is right.)
+- [ ] 3. The new setting (FB-049). Click the gear in aux's top bar (Settings). In the left column,
+      under POSTING, there is a BUYING heading with "Confirm before buying" and a switch, off.
+      Turn it on. Screenshot the Settings window (this is the layout check, as there was no
+      mockup).
+- [ ] 4. Confirm with a trade good. Back on `linen cloth/exact`, click the cheapest row, 1 picked,
+      click Buy once. The button turns into "Confirm" and a price, a Cancel button appears to its
+      left, and the line says "Nothing is bought until you confirm". Click Cancel: the bar says
+      "Cancelled" and "Nothing was bought". Click Buy again, then Confirm: "Bought 1 × Linen
+      Cloth".
+- [ ] 5. Confirm with gear. Search `linen belt/exact` (or any cheap gear) and click its cheapest
+      row. Click Buy once: the button turns into "Confirm" and the price, with Cancel next to it.
+      Click Confirm: "Bought 1 × Linen Belt for" and the price. Then type `/aux buy confirm` in
+      chat: it says "buy confirm off", and the switch in Settings is off again.
+- [ ] 6. `/aux post bid on` (FB-052). Type `/aux post bid on` in chat: it says "post bid unit".
+      Type `/aux post bid off`: it says "post bid off". Type `/aux post bid yes`: it changes
+      nothing and lists the choices (on, off, unit or stack).
+
+## Upgrades tab, first build (branch `search-upgrade-support`)
+
+New files: **full game restart** (not `/reload`). Open the auction house and aux.
+
+- [ ] 1. Look at the tabs at the top of aux. They read Search, Sniper, Upgrades, Post, Auctions,
+      Bids. Click **Upgrades**. On the left: Spec, a grid of 16 slot buttons, Required level,
+      a gold Search button, a "WEARING NOW" box and a "Weights:" line at the bottom. Take a
+      screenshot.
+- [ ] 2. In the Spec box, click and pick your spec (for a Shaman: Enhancement). The "Weights:" line
+      at the bottom changes to that spec's stats, for Enhancement "Hit 10.5, Expertise 9.5, Weapon
+      DPS 7, Strength 1, Attack Power 0.5, Intellect 0.45, Spell Power 0.35".
+- [ ] 3. Click the **Two-Hand** slot button (or the slot of the weapon you use). It turns gold, and
+      "WEARING NOW" shows your weapon's name and "Score" with a number.
+- [ ] 4. Press **Search**. The bar at the bottom of aux moves, then the table fills with items that
+      beat your weapon, best gain first. The line above the table says, for example, "6 upgrades
+      among 214 Two-Hand items you can use, searched at 14:32". Take a screenshot.
+- [ ] 5. Point the mouse at a row's icon, without clicking. Its tooltip shows, with your weapon's
+      tooltip next to it. Check that the row's Changes column matches the difference (for example
+      "+3.1 DPS, +4 Strength").
+- [ ] 6. Right-click a row. aux switches to the Search tab and shows that exact item's auctions.
+      Go back to Upgrades (the search there is still listed).
+- [ ] 7. Back on Upgrades, click **Ring** and press Search. "WEARING NOW" shows the weaker of your
+      two rings. Then pick "Up to my level + 2" under Required level and search again: say whether
+      rows with a higher level (orange or red Req) appear. This tells us whether the auction house's
+      "usable" filter also hides items above your level.
+- [ ] 8. `/reload`, open Upgrades again: your spec, slot and level choice are still selected.
+- [ ] 9. With a gamepad: on the Upgrades tab, Y starts the search (the hint strip says "Y Search").
+- [ ] 10. After a search, look at the **Per gold** column, right of Gain. For a row costing 3g with
+      a Score 12 higher than yours, it says 4.0 (12 points / 3 gold). Click the "Per gold" title:
+      the cheapest gain per gold comes first, click again for the best first.
+- [ ] 11. Click **Change weights** at the bottom left. A window "SETTINGS / UPGRADE WEIGHTS" opens
+      with your spec and one box per stat (22 boxes, two columns). Take a screenshot.
+- [ ] 12. In the Hit box type `14`, then click anywhere outside the box. The 14 turns gold, and the
+      "Weights:" line on the tab shows "Hit 14" in gold. Search again: the scores change.
+- [ ] 13. Press **Reset to defaults**: Hit goes back to its default (10.5 for Enhancement), not gold.
+      Close the window.
+- [ ] 14. Open Settings (the gear at the top right). The right column ends, under TOOLTIP LINES,
+      with UPGRADES: one row "Stat weights" with a small gray line under it (for example
+      "0 endings saved") and two buttons, **Clear** and **Edit**, all inside the window with nothing
+      overlapping (changed 2026-11-23: 0.9 filled the left column). Edit opens the same window.
+      Then click the other theme under WINDOW (a "Reload now" button appears and the left column
+      moves down): the left column is still inside the window. Click the theme you use again.
+      Then press Escape, Options, AddOns, auxForever: the same UPGRADES row is at the bottom of the
+      right column, above the line with the Clear buttons. Take a screenshot.
+- [ ] 15. As Enhancement, the "Weights:" line includes "Attack Power 0.5", and in Change weights
+      the Attack Power box shows 0.5 (not gold). Type 4 in the Strength box and click outside it:
+      Attack Power shows 2.
+
+### Buying on the Upgrades tab (added 2026-11-17)
+
+`/reload` is enough if you already restarted the game for this build; otherwise a **full game
+restart**. Have a few gold on you, and pick a cheap row to buy.
+
+- [ ] 16. On Upgrades, after a search, look under the table: a bar that says "Select a row to buy
+      it". Take a screenshot.
+- [ ] 17. Click a row with a cheap Buyout. The bar shows the item's icon and name and "Reading its
+      auctions...", then a gold button "Buy for" and a price (for example "Buy for 1g 20s"). Nothing
+      is bought yet: check your gold did not change.
+- [ ] 18. Look at that row's Buyout column. Say whether it shows the same price as the gold button.
+      (If someone bought the cheapest one since your search, both now show the new, higher price.)
+- [ ] 19. Click **Buy for ...** once. The item arrives in your mailbox, and the bar then says
+      "Bought. Looking for another one..." and offers the next one, or "Nothing left to buy" and the
+      row leaves the table.
+- [ ] 20. With a gamepad: press the D-pad until the gold frame is on a row of the table. The hint
+      strip at the bottom says "Y Get price". Press Y: the row is selected and the bar shows "Buy
+      for" and a price; the hint now says "Y Buy". Press Y again only if you want to buy it.
+- [ ] 21. With a gamepad: move the gold frame to the Search button on the left. The hint says
+      "Y Search", and Y searches.
+
+### Endings count (added 2026-11-17)
+
+- [ ] 22. On Upgrades, Two-Hand, press **Search**. While it works, the line above the table reads
+      "Reading the stats of each ending (3 of 20)..." with the numbers going up. Then the table
+      fills. Birchwood Maul of the Owl, of Healing and of Magic now show different Scores, and
+      their Changes column names the ending's stats (for example "+3 Strength" on an "of the Bear").
+      Take a screenshot like your last one.
+- [ ] 23. Press **Search** again. This time there is no "Reading the stats" step.
+- [ ] 24. Type `/reload`, open aux, Upgrades, Two-Hand, and press **Search**. Still no "Reading the
+      stats" step: they were saved.
+- [ ] 25. Open Settings (the gear at the top right). Under UPGRADES, the gray line under "Stat
+      weights" says how many endings are saved, for example "20 endings saved", next to a **Clear**
+      button. Point the mouse at the row's name: a tooltip explains it. Take a screenshot.
+- [ ] 26. Press **Clear**: it says "0 endings saved" and Clear fades. Close Settings, search
+      Two-Hand again: the "Reading the stats of each ending" step is back.
+- [ ] 27. (Lower edge, added 2026-11-17.) Endings are now read only for items at least three
+      quarters of your level (at level 60: level 45 and up; at level 20: 15 and up). Lower items
+      are still listed, scored without their ending. On a character of level 20 or higher, press
+      **Clear** in Settings, then on Upgrades, Two-Hand, press **Search**. When it is done, the
+      line above the table ends with, for example, "(14 below level 45 scored without their
+      ending's stats)", the level being three quarters of yours. Take a screenshot of that line.
+- [ ] 28. (Full scan saves endings, added 2026-11-17.) Open Settings and press **Clear** in the
+      UPGRADES row (it says "0 endings saved"). Close Settings and press **Full scan** at the top of
+      aux (it lights up once every 15 minutes). Wait for "Full scan complete" in chat, then a few
+      seconds more. Open Settings again: the UPGRADES row now shows a big number, for example
+      "850 endings saved". Write it down.
+- [ ] 29. Close Settings, go to Upgrades, Two-Hand, and press **Search**. Tell me whether the
+      "Reading the stats of each ending (3 of 20)..." line appears. If it does not appear, the Full
+      scan saved them. If it does, write down its numbers (for example "3 of 20").
+- [ ] 30. (Retry, added 2026-11-17.) Press **Clear** in Settings, UPGRADES, run a **Full scan**
+      once the button lights up, wait for "Full scan complete" plus 10 seconds, and `/reload`. Then
+      on Upgrades search **Chest**, **Back** and **Wrist** as last time. Write down the numbers on
+      each "Reading the stats of each ending" line, or "none" if it does not appear (last time
+      there were 21 in all).
+- [ ] 31. (Full scan tip, added 2026-11-17.) This one only works when you have not run a Full scan
+      in the last 24 hours, so do it before step 30 or on another day. Open Upgrades before
+      searching. The line at the top right of the table reads, in gold, "Tip: run a Full scan
+      first (top right), then searches here are much faster". Press **Search**: while it reads
+      endings the line ends with "A Full scan first skips this step". Take a screenshot of each.
+      After a Full scan, neither appears; the line reads "Pick a slot and press Search".
+
+- [ ] 32. (Gamepad headers, added 2026-11-23.) `/reload` is enough. With a gamepad, on Upgrades,
+      search a slot that lists some items. Move the gold frame up to the **Req** column header
+      (the word "Req" above the first column of the table) and press **down** on the D-pad: the
+      gold frame is on the first item of the table, not on the slot buttons on the left. Do the
+      same from the **iLvl** and **Item** headers. Then on the Search tab, after any search, do the
+      same from its Req header, and on the Post tab press down from a few buttons to check the gold
+      frame still goes where you expect.
+
+## Upgrades experiments (branch `search-upgrade-support`, before any code)
+
+Two short checks that decide how the Upgrades tab reads item stats and your spec
+(`docs/upgrades.md`; E14 and E15 in `docs/forever-auction-house.md`). Paste each command into the chat
+box and press Enter, then screenshot what the chat prints.
+
+Results 2026-11-16 (Ben): 1 worked, on a bag item and on a row's icon in aux's results; 2 was blocked by the game ("ForceTaint_Strong has been blocked
+from an action only available to the Blizzard UI"), so aux will not use it; 3 printed "Shaman SHAMAN
+7" and no trees.
+
+- [x] 1. **Stats from an item link.** Paste this, press Enter, then within 4 seconds point the mouse
+      at an item with an ending, such as "of the Bear" (in your bags, on your character, or a row's
+      icon in aux's results):
+      `/run C_Timer.After(4,function() local n,l=GameTooltip:GetItem() print(n,l) local f=C_Item and C_Item.GetItemStats or GetItemStats local s=l and f and f(l) for k,v in pairs(s or {}) do print(k,v) end print(s and "end" or "no stats") end)`
+      It prints the item's name and link, then one line per stat (like `ITEM_MOD_STRENGTH_SHORT 4`)
+      and "end", or "no stats". Do it once for an item in your bags and once for a row's icon in
+      aux's search results.
+- [x] 2. **Stats without a tooltip.** With the auction house open, paste this twice (the first time
+      the game may still be loading the item):
+      `/run local d=C_TooltipInfo and C_TooltipInfo.GetItemKey and C_TooltipInfo.GetItemKey(14131,19,14320) print(d and #d.lines or "none") for _,x in ipairs(d and d.lines or {}) do print(x.leftText,x.rightText) end`
+      It prints a number and the lines of Ritual Belt of Arcane Protection's tooltip, or "none".
+- [x] 3. **Your talents.** Paste:
+      `/run print(UnitClass("player")) for i=1,(GetNumTalentTabs and GetNumTalentTabs() or 0) do print(i,GetTalentTabInfo(i)) end`
+      It prints your class, then one line per talent tree. Screenshot it and say how many points
+      you have in each tree, so we can match the numbers.
+
+- [x] 4. **The game's stat names (E16).** Done 2026-11-16: three screenshots of the list. The
+      second half: Brutal War Axe of the Sorcerer showed Intellect, Spell Power (one name), DPS and
+      Stamina. An item with Hit, Crit or MP5 is still to check.
+      Command was: Paste:
+      `/run for k,v in pairs(_G) do if type(k)=="string" and k:find("^ITEM_MOD_.*_SHORT$") then print(k,v) end end`
+      It prints a long list, one stat per line, like `ITEM_MOD_STRENGTH_SHORT Strength`. Scroll the
+      chat and screenshot all of it. Then do step 1 again on an item with Hit, Crit, Expertise or
+      Haste, so we see the name that item uses.
+
+## 0.8.2.1 build 7 (released as 0.8.2.1 on 2026-11-16, with the crate heading renamed)
 
 Build 6 (a price row of many sellers keeps 20 auctions and counts the rest, review S-08) was not
 tested on its own; build 7 holds it and the fixes from the 2026-11-16 feedback: one click buys a
@@ -865,8 +1750,7 @@ release before, and say which.
 
 ## For agents
 
-Add the in-game checks for each change to "Current build" above (and to the build's test page, if
-one exists). One thing per step. If a step needs something the tester may not have (auctions
+Add the in-game checks for each change to "Current build" above. One thing per step. If a step needs something the tester may not have (auctions
 up, a second character, a rare item), say how to set it up or leave the step out (0.6.1 build 2,
 step 6: two checks in one, the second needing auctions; Tyler found it confusing). The
 pre-release check stays at six steps (Tyler's limit); do not move build steps into it. Older

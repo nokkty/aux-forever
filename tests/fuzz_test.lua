@@ -97,6 +97,11 @@ return function(env)
       aux.set_tab(1)
       search.frame:Show()
     end
+    -- every other player has Confirm before buying on (0.8.2.2, FB-049): Buy shows the price on
+    -- Confirm, and a second press buys
+    local confirm_mode = seed % 2 == 1
+    local old_confirm = aux.account_data.buy_confirm
+    aux.account_data.buy_confirm = confirm_mode
     local function pad(name)
       if not pad_mode or not open then return end
       local button = G['auxForeverPad' .. name]
@@ -129,8 +134,13 @@ return function(env)
     rawset(C, 'ConfirmCommoditiesPurchase', function(id, quantity)
       local start = started
       started = nil
+      -- with Confirm before buying, the confirm comes from a click on Confirm and its price
+      local confirm_label = bar.primary_label() or ''
       real_confirm(id, quantity)
       local cost = server.last_confirm_total
+      if confirm_mode and cost and not (plain(confirm_label):find('^Confirm ') and money_in(confirm_label) and cost <= money_in(confirm_label)) then
+        check('fuzz ' .. seed .. ': with Confirm before buying, a purchase of ' .. tostring(cost) .. ' was confirmed while the button showed "' .. plain(confirm_label) .. '"', false)
+      end
       if not (start and start.shown and start.id == id and start.quantity == quantity) then
         check('fuzz ' .. seed .. ': a purchase was confirmed that no button had started for that item and quantity', false)
       else
@@ -188,7 +198,8 @@ return function(env)
       -- switch tabs
       function()
         if not open then return end
-        tab = rnd(5)
+        -- every tab: Search 1, Sniper 2, Upgrades 3, Post 4, Auctions 5, Bids 6
+        tab = rnd(6)
         aux.set_tab(tab)
         say('tab ' .. tab)
       end,
@@ -230,8 +241,8 @@ return function(env)
       -- the Post tab
       function()
         if not open then return end
-        tab = 3
-        aux.set_tab(3)
+        tab = 4
+        aux.set_tab(4)
         local keys = {'2835:0', '7101:0', '7102:of the wolf', '2836:0'}
         post.select_item(keys[rnd(#keys)])
       end,
@@ -248,8 +259,8 @@ return function(env)
       end,
       press_post,
       press_post,
-      function() if open and tab == 3 and post.selected_item then post.refresh_button_click() end end,
-      function() if open and tab == 3 then post.set_undercut_mode(rnd(2) == 1) end end,
+      function() if open and tab == 4 and post.selected_item then post.refresh_button_click() end end,
+      function() if open and tab == 4 then post.set_undercut_mode(rnd(2) == 1) end end,
       -- the Sniper
       function()
         if not open then return end
@@ -336,8 +347,8 @@ return function(env)
     end
     local function sell()
       if not open then return end
-      tab = 3
-      aux.set_tab(3)
+      tab = 4
+      aux.set_tab(4)
       local keys = {'2835:0', '7101:0', '7102:of the wolf', '2836:0'}
       post.select_item(keys[rnd(#keys)])
       server:ticks(rnd(60))
@@ -348,8 +359,8 @@ return function(env)
     -- pressed when its button is lit, and must name an auction of your own.
     local function manage()
       if not open then return end
-      tab = 4
-      aux.set_tab(4)
+      tab = 5
+      aux.set_tab(5)
       server:ticks(rnd(40))
       local what = rnd(4)
       if what == 1 then
@@ -386,7 +397,7 @@ return function(env)
             open = false
             say('closed with the pad')
           end
-          tab = aux.get_tab() and ({Search = 1, Sniper = 2, Post = 3, Auctions = 4, Bids = 5})[aux.get_tab().name] or tab
+          tab = aux.get_tab() and ({Search = 1, Sniper = 2, Upgrades = 3, Post = 4, Auctions = 5, Bids = 6})[aux.get_tab().name] or tab
         end
       end
       -- a fight starts or ends
@@ -467,6 +478,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', nil)
     post.set_undercut_mode(false)
+    aux.account_data.buy_confirm = old_confirm
     aux.account_data.sniper_profit, aux.account_data.sniper_percent = old_profit, old_percent
     search.set_full_search(old_full)
     set_search('auxForever', addon, 'FOLD_KEEP', 20)

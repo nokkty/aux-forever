@@ -50,7 +50,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 2 end)
     post.set_undercut_mode(opts.undercut or false)
-    aux.set_tab(3) -- Search 1, Sniper 2, Post 3
+    aux.set_tab(4) -- Search 1, Sniper 2, Upgrades 3, Post 4
     return post
   end
 
@@ -189,7 +189,11 @@ return function(env)
     bar.show_commodity{item_id = 2589, name = 'Linen Cloth', max_stack = 20, tiers = tiers,
       on_success = function(n) bought = n end, on_refresh = function() end}
     server:ticks(1)
-    return bar, function() return bought end
+    -- the bar starts at 1 since 0.8.2.2 (FB-050); these tests buy the stack of 20
+    bar.chips[4]:Click()
+    -- and past the second Buy rests after the purchase of the test before
+    server:ticks(11)
+    return bar, function() return bought end, function() bought = nil end
   end
 
   local function plain(t) return ((t or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')) end
@@ -197,7 +201,7 @@ return function(env)
   try('timing: buying a trade good, answered a second later', function()
     local server = new_server(env)
     local bar, bought = buy_setup(server)
-    check('buy: starts at one stack', bar.primary_label():find('^Buy 20 for') ~= nil)
+    check('buy: the stack button picks 20', bar.primary_label():find('^Buy 20 for') ~= nil)
     bar.primary_click()
     bar.primary_click() -- a second click while the price is asked does nothing
     check('buy: one price request', #server.requests == 1)
@@ -205,6 +209,42 @@ return function(env)
     bar.primary_click() -- clicks while buying buy nothing more
     check('buy: the purchase arrives', server:wait(function() return bought() end, 30))
     check('buy: bought once, 20 for 1s 34c', #server.purchases == 1 and server.purchases[1].quantity == 20 and server.purchases[1].total == 134)
+    server:restore()
+    bar.clear()
+  end)
+
+  -- 0.8.2.2 (FB-051, Tremulent: "sometimes getting double buys"): the habit of Buy, then Confirm.
+  -- On a quick server the first click has bought before the second one lands
+  try('timing: FB-051 a second click just after a purchase', function()
+    local server = new_server(env)
+    server.delay = .2
+    local bar, bought, forget = buy_setup(server)
+    bar.primary_click()
+    check('double: the purchase arrives', server:wait(function() return bought() end, 30))
+    forget()
+    bar.primary_click() -- the second click of the old Buy, Confirm
+    server:ticks(20)
+    check('double: the second click bought nothing', #server.purchases == 1 and not bought())
+    bar.primary_click() -- two seconds later, a purchase the player means
+    check('double: a click a moment later buys again', server:wait(function() return bought() end, 30) and #server.purchases == 2)
+    server:restore()
+    bar.clear()
+  end)
+
+  -- 0.8.2.2 (FB-049, Tyler): with Confirm before buying on, nothing reaches the server until the
+  -- second click, and then only the price the Confirm button showed
+  try('timing: FB-049 Confirm before buying', function()
+    local server = new_server(env)
+    aux.account_data.buy_confirm = true
+    local bar, bought = buy_setup(server)
+    bar.primary_click()
+    check('confirm: Confirm shows the price', server:wait(function() return bar.primary_label():find('^Confirm') end, 30))
+    server:ticks(20)
+    check('confirm: nothing bought while Confirm waits', #server.purchases == 0)
+    bar.primary_click()
+    check('confirm: the second click buys', server:wait(function() return bought() end, 30))
+    check('confirm: 20 for 1s 34c, once', #server.purchases == 1 and server.purchases[1].quantity == 20 and server.purchases[1].total == 134)
+    aux.account_data.buy_confirm = false
     server:restore()
     bar.clear()
   end)
@@ -321,6 +361,355 @@ return function(env)
     bar.clear()
   end)
 
+  -- The Upgrades tab buys (Ben, 2026-11-17). Its rows come from the item list (the lowest price, no
+  -- auction), so a selected row reads its auctions first and the buy bar then offers the cheapest.
+  -- Here the item list said 1g 50s, but the swords now sell at 2g (2 of them) and 2g 50s.
+  local function upgrades_setup(server)
+    local up = module 'aux.tabs.upgrades'
+    local bar = module 'aux.gui.buy_bar'
+    server.items[7001] = {name = 'Sword', commodity = false, requirement = 50}
+    server.items[7002] = {name = 'Axe', commodity = false, requirement = 50}
+    server.listings[7001] = {{price = 15000, quantity = 1}, {price = 20000, quantity = 2}, {price = 25000, quantity = 1}}
+    server.listings[7002] = {{price = 9000, quantity = 1}}
+    server:install()
+    -- the game: both are two-handers with Strength, nothing is worn (so both are upgrades)
+    local saved = {G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant, rawget(G.AuxTooltip, 'SetItemKey'), rawget(G.AuxTooltip, 'GetItem')}
+    local shown_key
+    G.GetInventoryItemLink = function() end
+    G.C_Item.GetItemStats = function(link) return {ITEM_MOD_STRENGTH_SHORT = link == 'sword' and 20 or 10} end
+    G.C_Item.GetItemInfoInstant = function(id) return id, '', '', 'INVTYPE_2HWEAPON' end
+    rawset(G.AuxTooltip, 'SetItemKey', function(_, id) shown_key = id end)
+    rawset(G.AuxTooltip, 'GetItem', function() return 'x', shown_key == 7001 and 'sword' or 'axe' end)
+    -- the harness does not keep a new parent; the buy bar moves between tabs with SetParent
+    rawset(bar.frame, 'SetParent', function(self, parent) self.__parent = parent end)
+    local saved_choice = aux.character_data.upgrades
+    aux.character_data.upgrades = {spec = 'enhancement', slot = 15} -- Two-Hand
+    aux.set_tab(3)
+    up.search()
+    server:wait(function() local r = up.results(); return #r == 2 and not up.state().scoring end, 100)
+    -- the cheapest sword sells meanwhile: the list said 1g 50s, now the cheapest is 2g
+    table.remove(server.listings[7001], 1)
+    local rows = {}
+    for _, r in ipairs(up.results()) do rows[r.item_id == 7001 and 1 or 2] = r end
+    local function teardown()
+      aux.set_tab(1)
+      G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant = saved[1], saved[2], saved[3]
+      rawset(G.AuxTooltip, 'SetItemKey', saved[4]); rawset(G.AuxTooltip, 'GetItem', saved[5])
+      rawset(bar.frame, 'SetParent', nil)
+      aux.character_data.upgrades = saved_choice
+      server:restore()
+      bar.clear()
+    end
+    return up, bar, rows, teardown
+  end
+
+  local function bought_total(server)
+    local total = 0
+    for _, p in ipairs(server.purchases) do total = total + p.total end
+    return total
+  end
+
+  try('timing: buying from the Upgrades tab, answered a second later', function()
+    local server = new_server(env)
+    local up, bar, rows, teardown = upgrades_setup(server)
+    local sword, axe = rows[1], rows[2]
+    check('upgrades buy: the search lists both, the sword at 1g 50s', sword and axe and sword.unit_buyout_price == 15000)
+    check('upgrades buy: the buy bar sits under the Upgrades table', bar.frame:GetParent() == up.frame.listing)
+
+    up.listing:SetSelectedRecord(sword) -- the player clicks the sword's row
+    server:ticks(1)
+    local l1, l2 = bar.lines()
+    check('upgrades buy: it reads the sword\'s auctions first', (l2 or ''):find('Reading', 1, true) ~= nil)
+    bar.primary_click() -- a click on the bar while its auctions are on their way
+    check('upgrades buy: the read reached the server', server:wait(function() return up.offering(sword) end, 40))
+    check('upgrades buy: nothing bought before the price was shown, or by the read itself', #server.purchases == 0)
+    check('upgrades buy: the bar shows today\'s cheapest, 2g, not the list\'s 1g 50s', plain(bar.primary_label()):find('2g', 1, true) ~= nil and sword.unit_buyout_price == 20000)
+
+    bar.primary_click()
+    bar.primary_click() -- a second click before the answer buys nothing more
+    server:ticks(20)
+    check('upgrades buy: bought one, at the price shown', #server.purchases == 1 and server.purchases[1].total == 20000)
+    check('upgrades buy: then reads it again and offers the next one', server:wait(function() return up.offering(sword) end, 60))
+    check('upgrades buy: still nothing more bought', #server.purchases == 1)
+
+    -- the player picks the sword, then the axe, before the sword's answer is in: the bar offers the axe
+    up.listing:SetSelectedRecord()
+    up.listing:SetSelectedRecord(sword)
+    server:ticks(2)
+    up.listing:SetSelectedRecord(axe)
+    check('upgrades buy: the axe is offered, not the sword', server:wait(function() return up.offering(axe) end, 40) and not up.offering(sword))
+    check('upgrades buy: at the axe\'s price', plain(bar.primary_label()):find('90s', 1, true) ~= nil)
+    bar.primary_click()
+    server:ticks(20)
+    check('upgrades buy: the axe bought, 90s', #server.purchases == 2 and server.purchases[2].total == 9000)
+    server:ticks(40)
+    local _, gone = bar.lines()
+    check('upgrades buy: the last axe gone, the bar says so and the row leaves the table', (gone or ''):find('Nothing left', 1, true) ~= nil and not up.listing:ContainsRecord(axe))
+
+    -- leaving the tab gives the bar back to the Search tab
+    aux.set_tab(1)
+    check('upgrades buy: the bar goes back under the Search results', bar.frame:GetParent() ~= up.frame.listing)
+    teardown()
+  end)
+
+  -- Y on a gamepad: with a row of the Upgrades table in focus, the first Y reads its price, the next
+  -- buys it (the game buys only inside a press). Elsewhere on the tab Y stays Search.
+  try('timing: Upgrades tab, Y on a row buys it', function()
+    local aux_env = module 'aux'
+    local aux_frame = aux_env.frame
+    local real = {G.SetOverrideBindingClick, G.ClearOverrideBindings, G.InCombatLockdown}
+    G.SetOverrideBindingClick, G.ClearOverrideBindings, G.InCombatLockdown = function() end, function() end, function() return false end
+    G.InputUtil = {IsGamepadUIEnabled = function() return true end}
+    aux_frame:Hide(); aux_frame:Show()
+    local server = new_server(env)
+    local up, bar, rows, teardown = upgrades_setup(server)
+    local sword = rows[1]
+    local function y() local b = G.auxForeverPadY; b.__scripts.OnClick(b) end
+    local function y_hint() aux_env.update_hints(); local item = aux_env.gamepad_hints().items.Y; return item.label.__shown ~= false and item.label:GetText() end
+    -- the harness draws no table rows (no sizes): a row button of the table, showing the sword
+    local row = G.CreateFrame('Button', nil, up.upgrades_list)
+    row.record = sword
+    rawset(row, 'GetCenter', function() return 500, -300 end)
+    aux_env.gamepad_set_focus(row)
+
+    check('pad upgrades: Y on a row says Get price', y_hint() == 'Get price')
+    y()
+    server:ticks(2)
+    check('pad upgrades: the first Y selects the row, buys nothing', up.listing:GetSelection() and up.listing:GetSelection().record == sword and #server.posts == 0 and #server.purchases == 0)
+    y() -- pressed again while its auctions are on their way
+    check('pad upgrades: the price arrives', server:wait(function() return up.offering(sword) end, 40))
+    check('pad upgrades: a press before the price buys nothing', #server.purchases == 0)
+    check('pad upgrades: Y now says Buy', y_hint() == 'Buy')
+    y(); y()
+    server:ticks(20)
+    check('pad upgrades: Y buys one, at the price shown', #server.purchases == 1 and bought_total(server) == 20000)
+
+    -- Y with the focus on the left side is Search
+    local searched
+    rawset(up.search_button, 'Click', function() searched = true end)
+    rawset(up.search_button, 'IsVisible', function() return true end)
+    aux_env.gamepad_set_focus(up.weights_button)
+    y()
+    check('pad upgrades: Y elsewhere on the tab searches', searched)
+    rawset(up.search_button, 'Click', nil); rawset(up.search_button, 'IsVisible', nil)
+
+    teardown()
+    aux_frame:Hide()
+    G.SetOverrideBindingClick, G.ClearOverrideBindings, G.InCombatLockdown = real[1], real[2], real[3]
+    G.InputUtil = nil
+    aux_frame:Show()
+  end)
+
+  -- Endings (Ben, 2026-11-17): every "of the ..." version scored as the plain item, because the
+  -- link aux's tooltip gives for an item key has no ending. A real auction's link has it, so one
+  -- auction of each ending is read after the item list.
+  try('timing: Upgrades tab scores each ending with its own stats', function()
+    local server = new_server(env)
+    local up = module 'aux.tabs.upgrades'
+    server.items[7101] = {name = 'Birchwood Maul', commodity = false, requirement = 50, versions = {[11] = 'of the Bear', [12] = 'of the Owl', [13] = 'of the Bear'}}
+    server.listings[7101] = {
+      {price = 900, quantity = 1, version = 11}, {price = 950, quantity = 2, version = 12}, {price = 990, quantity = 1, version = 13},
+    }
+    server:install()
+    local saved = {G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant, rawget(G.AuxTooltip, 'SetItemKey'), rawget(G.AuxTooltip, 'GetItem')}
+    G.GetInventoryItemLink = function() end
+    -- the game: the tooltip's link for a key is the plain maul; an auction's link names its ending
+    G.C_Item.GetItemStats = function(link)
+      local s = {ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 3}
+      if link:find('of the Bear', 1, true) then s.ITEM_MOD_STRENGTH_SHORT = 5; s.ITEM_MOD_STAMINA_SHORT = 5 end
+      if link:find('of the Owl', 1, true) then s.ITEM_MOD_INTELLECT_SHORT = 5; s.ITEM_MOD_SPIRIT_SHORT = 5 end
+      return s
+    end
+    G.C_Item.GetItemInfoInstant = function(id) return id, '', '', 'INVTYPE_2HWEAPON' end
+    rawset(G.AuxTooltip, 'SetItemKey', function() end)
+    rawset(G.AuxTooltip, 'GetItem', function() return 'x', 'plain maul' end)
+    local saved_choice = aux.character_data.upgrades
+    aux.character_data.upgrades = {spec = 'enhancement', slot = 15} -- Two-Hand; Strength 3, Intellect 2
+    aux.set_tab(3)
+
+    local build = '70862'
+    local real_build = rawget(G, 'GetBuildInfo')
+    G.GetBuildInfo = function() return '1.60.1', build end
+    up.clear_saved_stats()
+    local before = #server.requests
+    up.search()
+    local done = server:wait(function() return #up.results() == 3 and not up.state().scoring and not up.state().endings end, 200)
+    check('endings: the search ends with all three listed', done)
+    local by_suffix = {}
+    for _, r in ipairs(up.results()) do by_suffix[r.browse_key.itemSuffix] = r end
+    local bear, owl, bear2 = by_suffix[11], by_suffix[12], by_suffix[13]
+    local base = 3 * 7 -- the plain maul: 3 DPS at Weapon DPS 7
+    check('endings: the Bear counts its Strength', bear and bear.upgrade.score > base and not bear.base_only)
+    check('endings: the Owl counts its Intellect, less than the Bear\'s Strength for Enhancement', owl and owl.upgrade.score > base and owl.upgrade.score < bear.upgrade.score)
+    check('endings: a second version of the Bear uses the same stats', bear2 and bear2.upgrade.score == bear.upgrade.score)
+    local searches = 0
+    for i = before + 1, #server.requests do if server.requests[i]:find('^search 7101') then searches = searches + 1 end end
+    check('endings: one read per ending name, not per version', searches == 2)
+    check('endings: the Changes column shows the ending', up.changes_text(bear.upgrade.changes):lower():find('strength', 1, true) ~= nil)
+
+    -- a new spec, or the next search, does not read them again
+    before = #server.requests
+    up.set_spec('elemental')
+    server:ticks(5)
+    up.search()
+    server:wait(function() return #up.results() > 0 and not up.state().scoring and not up.state().endings end, 200)
+    searches = 0
+    for i = before + 1, #server.requests do if server.requests[i]:find('^search') then searches = searches + 1 end end
+    check('endings: read once, then kept', searches == 0)
+
+    -- saved for the account (Ben, 2026-11-17), only the numbers, with when they were read
+    local ending_saved = aux.account_data.ending_stats
+    local entry = ending_saved.entries and ending_saved.entries['7101:0:birchwood maul of the bear']
+    check('endings: saved in the account data, by item, item level and name', entry and entry.stats.ITEM_MOD_STRENGTH_SHORT == 5 and type(entry.at) == 'number')
+    check('endings: two names saved', up.saved_stats_count() == 2)
+
+    local function reads_on_search()
+      local from = #server.requests
+      up.search()
+      server:wait(function() return #up.results() > 0 and not up.state().scoring and not up.state().endings end, 200)
+      local n = 0
+      for i = from + 1, #server.requests do if server.requests[i]:find('^search 7101') then n = n + 1 end end
+      return n
+    end
+    -- entries do not expire automatically over time or across game builds
+    entry.at = entry.at - 365 * 24 * 3600
+    check('endings: old entries do not expire automatically', reads_on_search() == 0)
+    build = '71000'
+    check('endings: entries persist across a patch/build change', reads_on_search() == 0 and up.saved_stats_count() == 2)
+    -- Settings: the count, and Clear
+    local settings = module 'aux'
+    settings.refresh_settings()
+    check('endings: Settings shows how many are saved', settings.endings_row.hint:GetText() == '2 endings saved')
+    settings.endings_clear_button.__scripts.OnClick(settings.endings_clear_button)
+    check('endings: Clear empties them', up.saved_stats_count() == 0 and settings.endings_row.hint:GetText() == '0 endings saved')
+    check('endings: and the next search reads them again', reads_on_search() == 2)
+
+    -- the lower edge: at level 60, items under level 45 (25% below) are excluded from search results and ending reads
+    check('endings: the lower edge at level 60 is 45', up.ending_floor() == 45)
+    up.set_spec('enhancement')
+    server:ticks(5)
+    server.items[7102] = {name = 'Oak Club', commodity = false, requirement = 44, versions = {[21] = 'of the Bear', [22] = 'of the Owl'}}
+    server.listings[7102] = {{price = 500, quantity = 1, version = 21}, {price = 600, quantity = 1, version = 22}}
+    local from = #server.requests
+    up.search()
+    server:wait(function() return #up.results() == 3 and not up.state().scoring and not up.state().endings end, 200)
+    local low_reads, low = 0, 0
+    for i = from + 1, #server.requests do if server.requests[i]:find('^search 7102') then low_reads = low_reads + 1 end end
+    for _, r in ipairs(up.results()) do
+      if r.item_id == 7102 then low = low + 1 end
+    end
+    check('endings: the endings of a level 44 item are not read', low_reads == 0)
+    check('endings: and a level 44 item is excluded from results at level 60', low == 0 and #up.results() == 3)
+    server.items[7102].requirement = 45
+    check('endings: an item at the edge is read and listed', reads_on_search() == 0 and #up.results() == 5 and (function()
+      local n = 0
+      for _, r in ipairs(up.results()) do if r.item_id == 7102 and not r.below_floor then n = n + 1 end end
+      return n == 2
+    end)())
+    check('endings: at level 20 the edge is 15', (function()
+      local real = G.UnitLevel; G.UnitLevel = function() return 20 end
+      local f = up.ending_floor(); G.UnitLevel = real; return f == 15
+    end)())
+    G.GetBuildInfo = real_build
+
+    aux.set_tab(1)
+    G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant = saved[1], saved[2], saved[3]
+    rawset(G.AuxTooltip, 'SetItemKey', saved[4]); rawset(G.AuxTooltip, 'GetItem', saved[5])
+    aux.character_data.upgrades = saved_choice
+    server:restore()
+  end)
+
+  -- Upgrades search run immediately after Full scan must use the Full scan's pending ending links
+  -- (both not-yet-processed entries and entries waiting for GetItemStats to load) without sending AH requests.
+  try('timing: Upgrades search right after Full scan uses pending ending links without AH requests', function()
+    local server = new_server(env)
+    local up = module 'aux.tabs.upgrades'
+    local scan = module 'aux.core.scan'
+    server.items[7103] = {name = 'Birchwood Maul', commodity = false, level = 20, requirement = 50, versions = {[11] = 'of the Bear', [12] = 'of the Owl'}}
+    server.listings[7103] = {
+      {price = 900, quantity = 1, version = 11}, {price = 950, quantity = 1, version = 12},
+    }
+    server:install()
+    function server:key(id, version)
+      return {itemID = id, itemLevel = 20, itemSuffix = version or 0, battlePetSpeciesID = 0}
+    end
+    local saved = {
+      G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant,
+      rawget(G.AuxTooltip, 'SetItemKey'), rawget(G.AuxTooltip, 'GetItem'),
+      rawget(G.C_AuctionHouse, 'ReplicateItems'), rawget(G.C_AuctionHouse, 'GetNumReplicateItems'),
+      rawget(G.C_AuctionHouse, 'GetReplicateItemInfo'), rawget(G.C_AuctionHouse, 'GetReplicateItemLink'),
+    }
+    G.GetInventoryItemLink = function() end
+    local owl_ready_at = G.GetTime() + 0.3
+    G.C_Item.GetItemStats = function(link)
+      local s = {ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 3}
+      if link:find('of the Bear', 1, true) then s.ITEM_MOD_STRENGTH_SHORT = 5; s.ITEM_MOD_STAMINA_SHORT = 5; return s end
+      if link:find('of the Owl', 1, true) then
+        if G.GetTime() < owl_ready_at then return nil end
+        s.ITEM_MOD_INTELLECT_SHORT = 5; s.ITEM_MOD_SPIRIT_SHORT = 5; return s
+      end
+      if link:find('Oak Club', 1, true) then return s end
+      return s
+    end
+    G.C_Item.GetItemInfoInstant = function(id) return id, '', '', 'INVTYPE_2HWEAPON' end
+    rawset(G.AuxTooltip, 'SetItemKey', function() end)
+    rawset(G.AuxTooltip, 'GetItem', function() return 'x', 'plain maul' end)
+    -- Replicate list: 60 filler endings (so background save spans multiple frames) + 7103's two endings
+    local rep = {}
+    for i = 1, 60 do
+      table.insert(rep, {id = 7103, name = 'Birchwood Maul of Filler' .. i, version = 100 + i, buyout = 1000 + i})
+    end
+    table.insert(rep, {id = 7103, name = 'Birchwood Maul of the Bear', version = 11, buyout = 900})
+    table.insert(rep, {id = 7103, name = 'Birchwood Maul of the Owl', version = 12, buyout = 950})
+    rawset(G.C_AuctionHouse, 'ReplicateItems', function() end)
+    rawset(G.C_AuctionHouse, 'GetNumReplicateItems', function() return #rep end)
+    rawset(G.C_AuctionHouse, 'GetReplicateItemInfo', function(i)
+      local x = rep[i + 1]
+      return x.name, 1, 1, 2, true, 50, nil, 0, 0, x.buyout, 0, false, nil, 'Seller', nil, 0, x.id, true
+    end)
+    rawset(G.C_AuctionHouse, 'GetReplicateItemLink', function(i)
+      local x = rep[i + 1]
+      return '|cff1eff00|Hitem:' .. x.id .. '::::::::20:::::|h[' .. x.name .. ']|h|r'
+    end)
+
+    local saved_choice = aux.character_data.upgrades
+    aux.character_data.upgrades = {spec = 'enhancement', slot = 15}
+    aux.set_tab(3)
+    up.clear_saved_stats()
+
+    local full_done
+    scan.start{type = 'list', queries = {{blizzard_query = {}}}, get_all = true, quiet = true, on_complete = function() full_done = true end}
+    server:ticks(3)
+    env.fire('REPLICATE_ITEM_LIST_UPDATE')
+    server:wait(function() return full_done end, 100)
+    check('immediate search: Full scan completed', full_done == true)
+
+    -- Immediately press Search on Upgrades before the background coroutine finishes
+    local before = #server.requests
+    up.search()
+    local done = server:wait(function() return #up.results() == 2 and not up.state().searching and not up.state().reading_scan and not up.state().scoring and not up.state().endings end, 200)
+    check('immediate search: Upgrades search finishes', done)
+    local searches = 0
+    for i = before + 1, #server.requests do if server.requests[i]:find('^search 7103') then searches = searches + 1 end end
+    check('immediate search: sent zero AH search requests for Full scan endings', searches == 0)
+    local by_suffix = {}
+    for _, r in ipairs(up.results()) do by_suffix[r.browse_key.itemSuffix] = r end
+    local bear, owl = by_suffix[11], by_suffix[12]
+    local base = 3 * 7
+    check('immediate search: both endings scored with their suffix stats',
+      bear and owl and bear.upgrade.score > base and owl.upgrade.score > base and not bear.base_only and not owl.base_only)
+
+    aux.set_tab(1)
+    G.GetInventoryItemLink, G.C_Item.GetItemStats, G.C_Item.GetItemInfoInstant = saved[1], saved[2], saved[3]
+    rawset(G.AuxTooltip, 'SetItemKey', saved[4]); rawset(G.AuxTooltip, 'GetItem', saved[5])
+    rawset(G.C_AuctionHouse, 'ReplicateItems', saved[6]); rawset(G.C_AuctionHouse, 'GetNumReplicateItems', saved[7])
+    rawset(G.C_AuctionHouse, 'GetReplicateItemInfo', saved[8]); rawset(G.C_AuctionHouse, 'GetReplicateItemLink', saved[9])
+    aux.character_data.upgrades = saved_choice
+    up.clear_saved_stats()
+    aux.account_data.replicate_time = 0
+    server:restore()
+  end)
+
   -- leaving the Post tab while a post waits for its answer, and the answer never comes: the Post
   -- tab must not stay on "Posting..." when the player comes back
   try('timing: leaving the Post tab during a post that is never answered', function()
@@ -334,7 +723,7 @@ return function(env)
     aux.set_tab(1)
     server:ticks(700) -- 70 seconds on another tab
     server.delay = 1
-    aux.set_tab(3)
+    aux.set_tab(4)
     post.select_item('2835:0')
     server:wait(listings_in(post), 50)
     server:ticks(3)
@@ -349,6 +738,27 @@ return function(env)
   -- 0.8.2 build 7 (H-010): the rounds go on while a trade good is selected. Buy clicked in the
   -- middle of a round: the round stops before the price is asked, the purchase is the amount shown
   -- at or below the price shown, and the rounds go on after it.
+  -- 0.8.2.2 (FB-055, Tyler): the Sniper's item list leaves gray items out (they are never a deal),
+  -- so each round asks for fewer pages of the list
+  try('timing: FB-055 the Sniper does not ask for gray items', function()
+    local server = new_server(env)
+    local sniper = module 'aux.tabs.sniper'
+    server.items[9301] = {name = 'Snipe Cloth', commodity = true, vendor = 50, max_stack = 20, quality = 1}
+    server.listings[9301] = {{price = 60, quantity = 5}}
+    server.items[9302] = {name = 'Broken Tooth', commodity = true, vendor = 50, max_stack = 20, quality = 0}
+    server.listings[9302] = {{price = 60, quantity = 5}}
+    server:install()
+    sniper.clear_deals()
+    aux.set_tab(2) -- Search 1, Sniper 2
+    local r0 = sniper.round
+    sniper.start()
+    check('grays: a round ends', server:wait(function() return sniper.round > r0 end, 300))
+    check('grays: the gray item is not on the list, the common one is', sniper.last_count == 1)
+    sniper.stop()
+    aux.set_tab(1)
+    server:restore()
+  end)
+
   try('timing: Sniper buys a selected trade good while a round runs', function()
     local server = new_server(env)
     local sniper = module 'aux.tabs.sniper'
@@ -456,7 +866,7 @@ return function(env)
     check('closed mid-post: the post still went through', #server.posts == 1 and server:bag_count(2835) == 15)
     env.fire('AUCTION_HOUSE_SHOW')
     server:ticks(2)
-    aux.set_tab(3)
+    aux.set_tab(4)
     post.select_item('2835:0')
     server:wait(listings_in(post), 50)
     server:ticks(3)
@@ -561,7 +971,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 2 end)
     post.set_undercut_mode(false)
-    aux.set_tab(3)
+    aux.set_tab(4)
     server:ticks(2)
     post.select_item('4575:of the bandit')
     check('gear: the Bandit staff is its own item in the bag list', post.selected_item and post.selected_item.key == '4575:of the bandit')
@@ -749,7 +1159,7 @@ return function(env)
     G.SetOverrideBindingClick, G.ClearOverrideBindings, G.InCombatLockdown = function() end, function() end, function() return false end
     G.InputUtil = {IsGamepadUIEnabled = function() return true end}
     aux_frame:Hide(); aux_frame:Show()
-    aux.set_tab(3)
+    aux.set_tab(4)
     -- as in the game: Post is faded while the addon has a reason (the harness's IsEnabled is always true)
     rawset(post.post_button, 'IsVisible', function() return true end)
     rawset(post.post_button, 'IsEnabled', function() return post.selected_item ~= nil and not post.disabled_reason() end)
@@ -846,7 +1256,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 2 end)
     post.set_undercut_mode(false)
-    aux.set_tab(3)
+    aux.set_tab(4) -- Post
     server:ticks(2)
     post.select_item('4585:of the wolf')
     check('R-02 post: the Wolf staff is selected', post.selected_item and post.selected_item.key == '4585:of the wolf')
@@ -1173,8 +1583,10 @@ return function(env)
     server:install()
     local set_limit = loadstring("select(2, ...) 'aux.tabs.search'; M.TABLE_LIMIT = (select(3, ...))")
     set_limit('auxForever', addon, 4)
-    local popups, said = 0, {}
-    rawset(G, 'StaticPopup_Show', function() popups = popups + 1 end)
+    local popups, blizzard_popups, said = 0, 0, {}
+    local real_show_popup = aux.show_popup
+    rawset(aux, 'show_popup', function(...) popups = popups + 1; return real_show_popup(...) end)
+    rawset(G, 'StaticPopup_Show', function() blizzard_popups = blizzard_popups + 1 end)
     rawset(G.DEFAULT_CHAT_FRAME, 'AddMessage', function(_, text) table.insert(said, plain(tostring(text))) end)
     aux.set_tab(1)
     search.frame:Show()
@@ -1187,7 +1599,7 @@ return function(env)
     local s = search.current_search()
     check('table full: the table holds its limit (' .. #s.records .. ')', #s.records == 4)
     check('table full: what is not shown is counted in units for sale (' .. tostring(s.not_shown) .. ')', s.not_shown == 20)
-    check('table full: no popup to close', popups == 0)
+    check('table full: no popup to close', popups == 0 and blizzard_popups == 0)
     check('table full: the results line says how much is not shown', plain(search.results_summary(s) or ''):find('table full: 20 more not shown', 1, true) ~= nil)
     local told = 0
     for _, line in ipairs(said) do if line:find('The results table is full (4 auctions). 20 more for sale', 1, true) then told = told + 1 end end
@@ -1199,6 +1611,7 @@ return function(env)
     check('table full: and the note is gone', not search.current_search().not_shown
       and not plain(search.results_summary(search.current_search()) or ''):find('table full', 1, true))
     aux.account_data.full_search = was_full
+    rawset(aux, 'show_popup', nil)
     rawset(G, 'StaticPopup_Show', nil)
     rawset(G.DEFAULT_CHAT_FRAME, 'AddMessage', nil)
     search.frame:Hide()
@@ -1293,9 +1706,11 @@ return function(env)
     server:install()
     local alert = {filter_string = 'redraw cloth', prettified = 'redraw cloth', alert = true}
     tinsert(search.favorite_searches, 1, alert)
-    local alerts = 0
-    local real_show = G.StaticPopup_Show
-    G.StaticPopup_Show = function(name, ...) if name == 'AUX_SCAN_ALERT' then alerts = alerts + 1 end; return real_show(name, ...) end
+    local alerts, blizzard_alerts = 0, 0
+    local real_show_popup = aux.show_popup
+    local real_blizzard_show = G.StaticPopup_Show
+    rawset(aux, 'show_popup', function(name, ...) if name == 'AUX_SCAN_ALERT' then alerts = alerts + 1 end; return real_show_popup(name, ...) end)
+    G.StaticPopup_Show = function(name, ...) if name == 'AUX_SCAN_ALERT' then blizzard_alerts = blizzard_alerts + 1 end; return real_blizzard_show(name, ...) end
     aux.set_tab(1)
     search.frame:Show()
     search.update_mode(search.NORMAL_MODE)
@@ -1311,9 +1726,11 @@ return function(env)
     local shown = 0
     for _, row in ipairs(s.table.rowInfo) do shown = shown + #row.children end
     check('R-12: and holds every row at the end', shown == 12)
-    check('R-20: an alert favorite brings up its popup once per search', alerts == 1)
+    check('R-20: an alert favorite brings up its popup once per search', alerts == 1 and blizzard_alerts == 0)
     rawset(s.table, 'SetDatabase', nil)
-    G.StaticPopup_Show = real_show
+    rawset(aux, 'show_popup', nil)
+    G.StaticPopup_Show = real_blizzard_show
+    aux.hide_popup('AUX_SCAN_ALERT')
     for i = #search.favorite_searches, 1, -1 do if search.favorite_searches[i] == alert then table.remove(search.favorite_searches, i) end end
     search.set_full_search(was_full)
     search.frame:Hide()
@@ -1330,7 +1747,7 @@ return function(env)
     server.listings[4590] = {{price = 11500, quantity = 1, version = 401}, {price = 15000, quantity = 1, version = 402}}
     server.bag = {{id = 4590, count = 1, version = 402}}
     server:install()
-    aux.set_tab(3)
+    aux.set_tab(4) -- Post
     server:ticks(2)
     post.select_item('4590:of the wolf')
     check('leave post: the staff is selected and its listings are on their way', post.selected_item ~= nil and server:pending() > 0)
@@ -1340,5 +1757,485 @@ return function(env)
     check('leave post: the read ends without an error', env.errors() == errors_before)
     aux.set_tab(1)
     server:restore()
+  end)
+
+  -- 0.9 build 1: Forever's AH throttle can freeze (IsThrottledMessageSystemReady stuck false,
+  -- Seen 2026-11-20). wait_throttle times out cleanly with a message instead of hanging forever.
+  try('timing: 0.9 wait_throttle timeout ends scan cleanly instead of hanging', function()
+    local server = new_server(env)
+    local scan = loadstring("select(2, ...) 'aux.test.t_throttle'; return require 'aux.core.scan'")('auxForever', addon)
+    local post = module 'aux.tabs.post'
+    server.items[2835] = {name = 'Rough Stone', commodity = true, vendor = 1}
+    server.listings[2835] = {{price = 7, quantity = 10}}
+    server.bag = {{id = 2835, count = 5}}
+    server:install()
+    local real_ready = G.C_AuctionHouse.IsThrottledMessageSystemReady
+    rawset(G.C_AuctionHouse, 'IsThrottledMessageSystemReady', function() return false end)
+    local orig_timeout = scan.THROTTLE_TIMEOUT
+    local scan_mod = module 'aux.core.scan'
+    scan_mod.THROTTLE_TIMEOUT = 1
+    local printed, real_print = {}, aux.print
+    rawset(aux, 'print', function(msg) tinsert(printed, tostring(msg)) end)
+    local got_result
+    scan.start{
+      type = 'list',
+      queries = {{blizzard_query = {name = 'rough stone'}}},
+      on_complete = function(r) got_result = r end,
+    }
+    check('0.9 throttle: scan finishes after THROTTLE_TIMEOUT', server:wait(function() return got_result ~= nil end, 30))
+    check('0.9 throttle: result marks throttled and saw_everything is false', got_result and got_result.throttled == true and not scan.saw_everything(got_result))
+    local saw_msg = false
+    for _, line in ipairs(printed) do
+      if line == scan.THROTTLE_TEXT then saw_msg = true end
+    end
+    check('0.9 throttle: clear chat message printed', saw_msg)
+    rawset(aux, 'print', real_print)
+    scan_mod.THROTTLE_TIMEOUT = orig_timeout
+    rawset(G.C_AuctionHouse, 'IsThrottledMessageSystemReady', real_ready)
+    server:restore()
+  end)
+
+  -- 0.9 build 1: sync_bucket stops when the AH closes and times out if the throttle freezes
+  try('timing: 0.9 sync_bucket stops on AH close and throttle freeze', function()
+    local server = new_server(env)
+    local search = module 'aux.tabs.search'
+    local scan_mod = module 'aux.core.scan'
+    local bar = module 'aux.gui.buy_bar'
+    server.items[7010] = {name = 'Bucket Sword', commodity = false, vendor = 100}
+    server.listings[7010] = {{price = 500, quantity = 1}, {price = 500, quantity = 1}}
+    server:install()
+    aux.set_tab(1)
+    search.frame:Show()
+    search.update_mode(search.NORMAL_MODE)
+    local was_full = aux.account_data.full_search
+    search.set_full_search(true)
+    search.search_box:SetText('bucket sword')
+    search.execute(nil, false)
+    local s = search.current_search()
+    check('0.9 sync_bucket: search finds bucket sword', server:wait(function() return s.complete end, 100) and #s.records >= 1)
+    local rec = s.records[1]
+    rec.auction_count = 2
+    s.table:SetSelectedRecord(rec)
+    server:ticks(5)
+    -- Prevent cached bucket hit so sync_bucket enters its 1.5s wait + SendSearchQuery fallback
+    local sent_after_close = 0
+    local real_send = G.C_AuctionHouse.SendSearchQuery
+    local real_num = G.C_AuctionHouse.GetNumItemSearchResults
+    rawset(G.C_AuctionHouse, 'GetNumItemSearchResults', function() return 0 end)
+    rawset(G.C_AuctionHouse, 'SendSearchQuery', function(...)
+      sent_after_close = sent_after_close + 1
+      return real_send(...)
+    end)
+    -- Buy one, wait for purchase completion, then immediately close AH before 1.5s sync fallback
+    local prev_confirm = aux.account_data.buy_confirm
+    aux.account_data.buy_confirm = false
+    bar.primary_click()
+    check('0.9 sync_bucket: purchase lands and syncing starts', server:wait(function() return rec.syncing == true end, 50))
+    sent_after_close = 0
+    env.fire('AUCTION_HOUSE_CLOSED')
+    server:ticks(30)
+    check('0.9 sync_bucket: AH close clears syncing and sends no query after close', not rec.syncing and sent_after_close == 0)
+    -- Now test throttle freeze during sync_bucket
+    env.fire('AUCTION_HOUSE_SHOW')
+    aux.set_tab(1)
+    search.frame:Show()
+    rec.auction_count = 2
+    rec.auction_id = rec.auction_id + 100
+    local real_ready = G.C_AuctionHouse.IsThrottledMessageSystemReady
+    local real_bid = G.C_AuctionHouse.PlaceBid
+    local scan_exports = loadstring("select(2, ...) 'aux.test.t_sync'; return require 'aux.core.scan'")('auxForever', addon)
+    rawset(G.C_AuctionHouse, 'IsThrottledMessageSystemReady', function() return false end)
+    local orig_timeout = scan_mod.THROTTLE_TIMEOUT
+    scan_mod.THROTTLE_TIMEOUT = 1
+    rawset(scan_exports, 'THROTTLE_TIMEOUT', 1)
+    -- Trigger sync_bucket by running a second buy
+    rawset(G.C_AuctionHouse, 'PlaceBid', function(id) env.fire('AUCTION_HOUSE_PURCHASE_COMPLETED', id) end)
+    s.table:SetSelectedRecord()
+    server:ticks(1)
+    s.table:SetSelectedRecord(rec)
+    server:ticks(5) -- clear buy hold and show bar
+    bar.primary_click()
+    check('0.9 sync_bucket throttle: syncing starts', rec.syncing == true)
+    check('0.9 sync_bucket throttle: clears syncing after throttle timeout without calling SendSearchQuery',
+      server:wait(function() return not rec.syncing end, 60) and sent_after_close == 0)
+    scan_mod.THROTTLE_TIMEOUT = orig_timeout
+    rawset(scan_exports, 'THROTTLE_TIMEOUT', orig_timeout)
+    rawset(G.C_AuctionHouse, 'IsThrottledMessageSystemReady', real_ready)
+    rawset(G.C_AuctionHouse, 'GetNumItemSearchResults', real_num)
+    rawset(G.C_AuctionHouse, 'SendSearchQuery', real_send)
+    rawset(G.C_AuctionHouse, 'PlaceBid', real_bid)
+    aux.account_data.buy_confirm = prev_confirm
+    search.set_full_search(was_full)
+    s.records = {}
+    s.table:SetDatabase({})
+    bar.clear()
+    search.frame:Hide()
+    server:restore()
+  end)
+
+  -- 0.9 build 1: timed-out refresh_commodity, fast open_item, and Sniper refresh_deal keep rows intact
+  try('timing: 0.9 scan timeouts do not wipe Search rows or mark Sniper deals Sold', function()
+    local server = new_server(env)
+    local search = module 'aux.tabs.search'
+    local sniper = module 'aux.tabs.sniper'
+    local scan_mod = module 'aux.core.scan'
+    local scan_exports = loadstring("select(2, ...) 'aux.test.t_to'; return require 'aux.core.scan'")('auxForever', addon)
+    local bar = module 'aux.gui.buy_bar'
+    local al = module 'aux.gui.auction_listing'
+    server.items[2835] = {name = 'Rough Stone', commodity = true, vendor = 1000}
+    server.listings[2835] = {{price = 10, quantity = 20}}
+    server:install()
+    local orig_timeout = scan_mod.THROTTLE_TIMEOUT
+    scan_mod.THROTTLE_TIMEOUT = 0.5
+    rawset(scan_exports, 'THROTTLE_TIMEOUT', 0.5)
+    -- Freeze throttle so every read fails with result.throttled = true
+    local real_ready = G.C_AuctionHouse.IsThrottledMessageSystemReady
+    rawset(G.C_AuctionHouse, 'IsThrottledMessageSystemReady', function() return false end)
+
+    -- 1. Fast open_item timeout keeps fast row instead of deleting it and saying "Nothing left to buy"
+    aux.set_tab(1)
+    search.frame:Show()
+    local s = search.current_search()
+    local fast_rec = {
+      fast = true, item_id = 2835, suffix_id = 0, item_key = '2835:0', price_key = '2835:0',
+      name = 'Rough Stone', link = '[Rough Stone]', buyout_price = 10, unit_buyout_price = 10, bid_price = 10, count = 20,
+      auction_count = 1, duration = 3, search_signature = '2835:0:fast',
+      browse_key = {itemID = 2835, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0},
+    }
+    fast_rec.price_group = al.price_group(fast_rec)
+    s.records = {fast_rec}
+    s.table:SetDatabase(s.records)
+    search.open_item(s, fast_rec)
+    server:ticks(20)
+    check('0.9 timeout open_item: fast row kept intact', #s.records == 1 and s.records[1] == fast_rec)
+    check('0.9 timeout open_item: open flag cleared for retry', not (s.open and s.open['2835:0']))
+    local _, l2 = bar.lines()
+    check('0.9 timeout open_item: shows retry message, not sold', (l2 or ''):find('try again', 1, true) ~= nil)
+
+    -- 2. Sniper refresh_deal timeout keeps deal clickable instead of marking deal_gone / Sold
+    aux.set_tab(2)
+    local deal = {
+      item_id = 2835, suffix_id = 0, item_key = '2835:0', price_key = '2835:0', deal_key = '2835:0',
+      name = 'Rough Stone', link = '[Rough Stone]', texture = 'icon', quality = 1, commodity = true,
+      buyout_price = 10, unit_buyout_price = 10, commodity_unit_price = 10, bid_price = 10,
+      vendor_price = 1000, count = 20, auction_count = 1, duration = 3, search_signature = '2835:0:deal',
+      deal_item_key = {itemID = 2835, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0},
+      deal_read_at = 0, deal_profit = 500, deal_percent = 20, deal_reason = 'below usual', deal_found = G.GetTime(),
+    }
+    deal.price_group = al.price_group(deal)
+    sniper.clear_deals()
+    tinsert(sniper.deals, deal)
+    sniper.listing:SetDatabase(sniper.deals)
+    sniper.listing:SetSelectedRecord(deal)
+    sniper.update_selection()
+    server:ticks(20)
+    check('0.9 timeout refresh_deal: deal is NOT marked gone', not deal.deal_gone)
+    local _, sl2 = bar.lines()
+    check('0.9 timeout refresh_deal: bar asks to try again instead of Sold', (sl2 or ''):find('try again', 1, true) ~= nil)
+
+    sniper.listing:SetSelectedRecord()
+    sniper.update_selection()
+    sniper.clear_deals()
+    sniper.listing:SetDatabase({})
+    s.records = {}
+    s.table:SetDatabase({})
+    bar.clear()
+    scan_exports.abort()
+    scan_mod.THROTTLE_TIMEOUT = orig_timeout
+    rawset(scan_exports, 'THROTTLE_TIMEOUT', orig_timeout)
+    rawset(G.C_AuctionHouse, 'IsThrottledMessageSystemReady', real_ready)
+    search.frame:Hide()
+    aux.set_tab(1)
+    server:restore()
+  end)
+
+  -- 0.9 build 4 (FB-055): switching Sniper scope mid-round aborts the old Everything browse
+  -- immediately, sends the narrowed category browse filters to the server, and does not falsely
+  -- mark deals from another scope gone.
+  try('timing: 0.9 build 4 Narrower Sniper mid-round scope switch and scope-safe mark_gone', function()
+    local server = new_server(env)
+    local sniper = module 'aux.tabs.sniper'
+    local al = module 'aux.gui.auction_listing'
+    local queries_sent = {}
+    local real_browse = G.C_AuctionHouse.SendBrowseQuery
+    rawset(G.C_AuctionHouse, 'SendBrowseQuery', function(q)
+      tinsert(queries_sent, q)
+      return real_browse(q)
+    end)
+
+    aux.set_tab(2)
+    sniper.frame:Show()
+    sniper.clear_deals()
+    -- Seed an earlier Armor deal belonging to cat:armor:1
+    local armor_deal = {
+      item_id = 7001, suffix_id = 0, item_key = '7001:0', price_key = '7001:0', deal_key = '7001:0',
+      deal_scope = 'cat:armor:1',
+      name = 'Armor Deal', link = '[Armor Deal]', texture = 'icon', quality = 2, commodity = false,
+      buyout_price = 100, unit_buyout_price = 100, bid_price = 100, count = 1, auction_count = 1,
+      duration = 3, search_signature = '7001:0:armor',
+      deal_item_key = {itemID = 7001, itemLevel = 20, itemSuffix = 0},
+      deal_read_at = G.GetTime(), deal_profit = 500, deal_percent = 20, deal_reason = 'usual',
+      deal_history = 1000, deal_vendor = 10, deal_days = 3, deal_found = G.GetTime(),
+    }
+    armor_deal.price_group = al.price_group(armor_deal)
+    tinsert(sniper.deals, armor_deal)
+
+    -- Start Sniper on Everything; while round 1 browse is in flight, switch to Trade Goods!
+    sniper.set_scope({kind = 'all'})
+    sniper.set_quality(1)
+    sniper.start()
+    server:ticks(3)
+    check('FB-055 timing: first round sends unfiltered Everything query',
+      #queries_sent >= 1 and #(queries_sent[1].itemClassFilters or {}) == 0)
+
+    local before_switch = #queries_sent
+    sniper.set_scope({kind = 'category', name = 'Trade Goods'})
+    server:wait(function() return #queries_sent > before_switch and not sniper.active end, 60)
+    local narrowed = queries_sent[before_switch + 1]
+    check('FB-055 timing: switching scope mid-round restarts immediately with Trade Goods class filters',
+      narrowed ~= nil and #(narrowed.itemClassFilters or {}) > 0 and narrowed.itemClassFilters[1].classID == 7)
+    check('FB-055 timing: Trade Goods round does not falsely mark earlier Armor deal gone',
+      not armor_deal.deal_gone)
+
+    sniper.stop()
+    sniper.clear_deals()
+    sniper.set_scope({kind = 'all'})
+    sniper.set_quality(1)
+    sniper.frame:Hide()
+    rawset(G.C_AuctionHouse, 'SendBrowseQuery', real_browse)
+    aux.set_tab(1)
+    server:restore()
+  end)
+
+  -- 0.9.1 (FB-023, Kortan; Tyler 2026-11-22): Crafting Shopping List against the slow auction
+  -- house: recipe scan opens Shopping List, Craft count pre-fills exact Need across multiple
+  -- price tiers, buying verifies server.purchases, marks material Done, keeps "Bought ..." visible,
+  -- and auto-advances to the next unbought AH material.
+  try('timing: 0.9.1 FB-023 Shopping List 1-click buy loop and auto-advance', function()
+    local server = new_server(env)
+    local search = module 'aux.tabs.search'
+    local info = module 'aux.util.info'
+    local bar = module 'aux.gui.buy_bar'
+    local aux_frame = module('aux').frame
+    local function plain(t) return ((t or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')) end
+
+    -- Recipe: Runecloth Bag (output 14046) needing 6x Bolt (14048), 2x Leather (8170), 1x Thread (14341)
+    server.items[14046] = {name = 'Runecloth Bag', commodity = false, quality = 1, max_stack = 1}
+    server.items[14048] = {name = 'Bolt of Runecloth', commodity = true, quality = 1, max_stack = 20}
+    server.items[8170] = {name = 'Rugged Leather', commodity = true, quality = 1, max_stack = 20}
+    server.items[14341] = {name = 'Rune Thread', commodity = true, quality = 1, max_stack = 20}
+    server.listings[14046] = {{price = 50000, quantity = 1}}
+    server.listings[14048] = {{price = 100, quantity = 10}, {price = 150, quantity = 20}}
+    server.listings[8170] = {{price = 200, quantity = 20}}
+    server.listings[14341] = {{price = 1000, quantity = 20}}
+    server.bag = {{id = 14048, count = 4}} -- player already holds 4 Bolt of Runecloth in bags
+    server:install()
+
+    local aux_mod = module 'aux'
+    local old_mb = aux_mod.account_data.merchant_buy[14341]
+    aux_mod.account_data.merchant_buy[14341] = '500#0'
+    local orig_ts = rawget(G, 'C_TradeSkillUI')
+    G.C_TradeSkillUI = {
+      GetRecipeSchematic = function(id)
+        if id == 18445 then
+          return {
+            name = 'Runecloth Bag',
+            outputItemID = 14046,
+            quantityMin = 1,
+            reagentSlotSchematics = {
+              {required = true, quantityRequired = 6, reagents = {{itemID = 14048}}},
+              {required = true, quantityRequired = 2, reagents = {{itemID = 8170}}},
+              {required = true, quantityRequired = 1, reagents = {{itemID = 14341}}},
+            },
+          }
+        end
+      end,
+    }
+    local was_shown = aux_frame.__shown
+    aux_frame.__shown = true
+    aux.set_tab(1)
+    search.frame:Show()
+    search.update_mode(search.NORMAL_MODE)
+
+    search.search_recipe(18445)
+    local loaded = server:wait(function()
+      local s = search.shopping_state()
+      return s and s.complete and s.recipe and s.recipe.recipe_id == 18445
+    end, 200)
+    check('FB-023 timing: recipe search finishes and opens Shopping List',
+      loaded and search.frame.shopping.__shown == true)
+
+    -- Set Craft = 3: need 18 - 4 = 14 Bolt (10@100 + 4@150 = 1600c), 6 Leather (6@200 = 1200c), 3 Thread (vendor 5s)
+    search.set_shopping_craft_count(3)
+    local _, _, sel_id, plan = search.shopping_state()
+    check('FB-023 timing: auto-selected first AH material with pre-filled Need=14 and exact multi-tier price',
+      sel_id == 14048 and bar.other_input:GetText() == '14'
+      and plain(bar.primary_label()) == 'Buy 14 for 16s'
+      and plan.ah_remaining == 2 and plan.vendor_remaining == 1)
+
+    -- Click Buy (through enabled check) for Bolt of Runecloth
+    check('FB-023 timing: Buy button is enabled', bar.primary_button:IsEnabled() == true)
+    bar.primary_button:Click()
+    local bought_bolt = server:wait(function() return #server.purchases >= 1 end, 60)
+    check('FB-023 timing: server received exact 14x Bolt purchase for 16s',
+      bought_bolt and server.purchases[1].id == 14048 and server.purchases[1].quantity == 14 and server.purchases[1].total == 1600)
+
+    -- Verify Bolt is Done, selection auto-advanced to Rugged Leather (Need=6), and Bought banner stayed visible
+    _, _, sel_id, plan = search.shopping_state()
+    local l1 = bar.lines()
+    check('FB-023 timing: auto-advanced to Rugged Leather with Need=6 and kept Bought banner',
+      sel_id == 8170 and bar.other_input:GetText() == '6'
+      and plan.rows[1].best_source == 'done' and plan.ah_remaining == 1
+      and plain(l1):find('Bought 14', 1, true) ~= nil)
+
+    -- Wait past HOLD_SECONDS so Buy re-enables, then buy 6x Rugged Leather
+    server:ticks(5)
+    check('FB-023 timing: Buy re-enables for Rugged Leather at 12s',
+      bar.primary_button:IsEnabled() == true and plain(bar.primary_label()) == 'Buy 6 for 12s')
+    bar.primary_button:Click()
+    local bought_leather = server:wait(function() return #server.purchases >= 2 end, 60)
+    check('FB-023 timing: server received 6x Rugged Leather purchase for 12s',
+      bought_leather and server.purchases[2].id == 8170 and server.purchases[2].quantity == 6 and server.purchases[2].total == 1200)
+
+    _, _, _, plan = search.shopping_state()
+    check('FB-023 timing: all AH materials done, only 1 vendor material remains',
+      plan.ah_remaining == 0 and plan.vendor_remaining == 1
+      and plain(search.shopping_totals_right.__text):find('All AH materials ready', 1, true) ~= nil)
+
+    -- Cleanup
+    search.clear_shopping_list()
+    search.set_subtab(search.RESULTS)
+    search.frame:Hide()
+    aux_frame.__shown = was_shown
+    aux_mod.account_data.merchant_buy[14341] = old_mb
+    G.C_TradeSkillUI = orig_ts
+    server:restore()
+  end)
+
+  -- 0.9.0.1 (FB-067, Tyler): multi-item gear posts (2 bracers and 8 gauntlets) must wait for
+  -- every item to leave the bags (not finish on item 1) and must not hit the 5-second timeout
+  -- mid-batch on 8+ items.
+  try('timing: 0.9.0.1 FB-067 multi-item gear posting (2 and 8 items) waits for all items without timeout', function()
+    local server = new_server(env)
+    local post = module 'aux.tabs.post'
+    server.items[2853] = {name = 'Runed Copper Bracers', commodity = false, quality = 2, vendor = 100}
+    server.items[2854] = {name = 'Runed Copper Gauntlets', commodity = false, quality = 2, vendor = 100}
+    server.items[2855] = {name = 'Silver Ring', commodity = false, quality = 2, vendor = 100}
+    server.listings[2853] = {{price = 317, quantity = 1}}
+    server.listings[2854] = {{price = 450, quantity = 1}}
+    server.listings[2855] = {{price = 600, quantity = 1}}
+    server.bag = {
+      {id = 2853, count = 1}, {id = 2853, count = 1},
+      {id = 2854, count = 1}, {id = 2854, count = 1}, {id = 2854, count = 1}, {id = 2854, count = 1},
+      {id = 2854, count = 1}, {id = 2854, count = 1}, {id = 2854, count = 1}, {id = 2854, count = 1},
+      {id = 2855, count = 1},
+    }
+    server:install()
+    for _, box in ipairs{post.stack_size_input, post.stack_count_input} do
+      local n = 1
+      rawset(box, 'SetNumber', function(self, v) n = math.max(0, math.min(v, self.max_value or v)) end)
+      rawset(box, 'GetNumber', function() return n end)
+    end
+    rawset(post.duration_dropdown, 'GetIndex', function() return 1 end)
+    post.set_undercut_mode(false)
+    aux.set_tab(4) -- Post (3 before the Upgrades tab)
+    local function ready_for(key)
+      return function() return aux.status_bar.done and post.selected_item and post.selected_item.key == key end
+    end
+    post.select_item('2853:0')
+    check('FB-067 timing: bracers listings arrive', server:wait(ready_for('2853:0'), 80))
+    server:ticks(3)
+    check('FB-067 timing: bracers count defaults to 2', post.post_quantity() == 2)
+    check('FB-067 timing: Post 2 bracers clicked', click_post(post))
+    check('FB-067 timing: bracers post finishes after both leave bags', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    server:ticks(3)
+    post.validate_parameters()
+    local msg1 = plain(post.post_message.__text)
+    check('FB-067 timing: 2 bracers reports Posted 2 (not 1 of 2), bags empty, advances to gauntlets',
+      msg1:find('Posted 2 × Runed Copper Bracers', 1, true) ~= nil
+      and server:bag_count(2853) == 0
+      and post.selected_item and post.selected_item.key == '2854:0')
+
+    -- Now post all 8 Runed Copper Gauntlets (takes ~6.8s > 5s total timeout!)
+    check('FB-067 timing: gauntlets listings arrive', server:wait(ready_for('2854:0'), 80))
+    server:ticks(3)
+    check('FB-067 timing: gauntlets count defaults to 8', post.post_quantity() == 8)
+    check('FB-067 timing: Post 8 gauntlets clicked', click_post(post))
+    check('FB-067 timing: gauntlets post finishes all 8 without 5s timeout', server:wait(function() return post.posting == nil and server:pending() == 0 end, 150))
+    server:ticks(3)
+    post.validate_parameters()
+    local msg2 = plain(post.post_message.__text)
+    check('FB-067 timing: 8 gauntlets reports Posted 8 (not 7 of 8), bags empty, advances to Silver Ring',
+      msg2:find('Posted 8 × Runed Copper Gauntlets', 1, true) ~= nil
+      and server:bag_count(2854) == 0
+      and post.selected_item and post.selected_item.key == '2855:0')
+
+    post_teardown(server, post)
+  end)
+
+  -- 0.9.1 build 2 (FB-071, user_xfnva6wai40ziruy): posting part of a stack keeps the player's
+  -- typed quantity (clamped to remaining stock) instead of resetting back to Max every post.
+  try('timing: 0.9.1 FB-071 partial post keeps typed quantity clamped to remaining stock', function()
+    local server = new_server(env)
+    local post = module 'aux.tabs.post'
+    server.items[2835] = {name = 'Rough Stone', commodity = true, quality = 1, vendor = 2}
+    server.items[2589] = {name = 'Linen Cloth', commodity = true, quality = 1, vendor = 13}
+    server.listings[2835] = {{price = 25, quantity = 40}}
+    server.listings[2589] = {{price = 60, quantity = 40}}
+    server.bag = {
+      {id = 2589, count = 20},
+      {id = 2835, count = 10},
+    }
+    server:install()
+    for _, box in ipairs{post.stack_size_input, post.stack_count_input} do
+      local n = 1
+      rawset(box, 'SetNumber', function(self, v) n = math.max(0, math.min(v, self.max_value or v)) end)
+      rawset(box, 'GetNumber', function() return n end)
+    end
+    rawset(post.duration_dropdown, 'GetIndex', function() return 1 end)
+    post.set_undercut_mode(false)
+    aux.set_tab(4)
+    local function ready_for(key)
+      return function() return aux.status_bar.done and post.selected_item and post.selected_item.key == key end
+    end
+
+    -- 1. Select Linen Cloth (20 in bags) -> starts at Max (20), type 1, post 1 -> stays 1!
+    post.select_item('2589:0')
+    check('FB-071 timing: Linen Cloth listings arrive', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: fresh pick starts at Max (20)', post.post_quantity() == 20)
+    post.stack_count_input:SetNumber(1)
+    check('FB-071 timing: post 1 of 20 clicked', click_post(post))
+    check('FB-071 timing: first partial post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: listings reload after partial post', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: quantity stays 1 after posting 1 of 20 (not reset to 19)',
+      server:bag_count(2589) == 19 and post.post_quantity() == 1 and post.stack_count_input.max_value == 19)
+
+    -- 2. Click Post again without retyping -> posts 1 more (18 left), still 1!
+    check('FB-071 timing: second click posts 1 again', click_post(post))
+    check('FB-071 timing: second partial post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: listings reload after second partial post', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: server received two posts of 1 and quantity is still 1',
+      #server.posts == 2 and server.posts[1].quantity == 1 and server.posts[2].quantity == 1
+      and server:bag_count(2589) == 18 and post.post_quantity() == 1)
+
+    -- 3. Type 12 and post 12 of 18 -> remaining is 6, quantity clamps down to 6!
+    post.stack_count_input:SetNumber(12)
+    check('FB-071 timing: post 12 of 18 clicked', click_post(post))
+    check('FB-071 timing: 12-unit partial post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: listings reload after 12-unit post', server:wait(ready_for('2589:0'), 80))
+    server:ticks(3)
+    check('FB-071 timing: quantity clamps to remaining 6 (not 12)',
+      server:bag_count(2589) == 6 and post.post_quantity() == 6 and post.stack_count_input.max_value == 6)
+
+    -- 4. Post the final 6 -> advances to Rough Stone (10 in bags) starting at Max (10)
+    check('FB-071 timing: post final 6 clicked', click_post(post))
+    check('FB-071 timing: final post finishes', server:wait(function() return post.posting == nil and server:pending() == 0 end, 80))
+    check('FB-071 timing: advances to Rough Stone at Max (10)',
+      server:wait(ready_for('2835:0'), 80) and post.post_quantity() == 10)
+
+    post_teardown(server, post)
   end)
 end

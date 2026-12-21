@@ -24,14 +24,44 @@ From the player feedback logged on 2026-11-08 (FB-024 to FB-034, `docs/feedback.
   (FB-035, deep_structure). Proposed 2026-11-09, Tyler to confirm: the Sniper calling a flat market
   a deal because the usual price lags after launch (FB-036, Swiftwren), and "i cant scan today"
   (FB-037, deep_structure).
-- **0.8.2.1 (built 2026-11-10, in testing):** fixes and speed from the outside review of the code
+- **0.8.2.1 (released 2026-11-16, PR #42):** fixes and speed from the outside review of the code
   (`docs/reviews/2026-11-10-outside-review.md`): the Sniper losing its deals after an unanswered
   round, partly arrived item lists, a faster Full scan read, forgetting prices not seen for 90
-  days, the gamepad handed back in a fight, and smaller fixes. No new features.
-- **0.9 (features), with the 0.9 list below:** a Settings option to start a full scan when the
-  window opens, off by default (FB-032, Chawitsch; Tyler agreed in his reply); posting rules
-  based on the usual price, like TSM (FB-031, user_yt0k9lezehn1ukm993387), mockup first.
-- Not placed yet: showing how many days a usual price rests on, and keeping more days (FB-030).
+  days, the gamepad handed back in a fight, big searches folding auctions per price, one-click
+  buying, and copper on gear.
+- **0.8.2.2 (released 2026-11-20, PR #43):** buying fixes (start at 1 on Search, quarter-second rest after
+  buying, optional Confirm before buying for trade goods and gear), faster Sniper and Live (skip
+  grays, 1 s Sniper pause, 2 s Live), `/aux post bid on`, gamepad item comparison (PR #41, nokkty),
+  and Full scan cooldown/no-answer polish (PR #37, Dragoy).
+- **0.9 (released 2026-11-22):** Narrower Sniper (FB-055), Blizzard Options > AddOns settings
+  panel and `/aux settings` (FB-057), buying keybinds (FB-063), Auto Full scan (FB-032),
+  full-stack tooltips by default (FB-058), minimalist tooltips and UI trims, Professions cost line
+  toggle (FB-061), right-click bag to sell default on (FB-062), default buy quantity 1 / Stack
+  (FB-066), Fast green random-suffix search fix (FB-064), dungeon/tooltip hardening (FB-056), and
+  the 2026-11-21 reliability foundation.
+- **0.10 (released 2026-12-01, PR #48; promoted from 0.9.1):** optional **auxForever Companion
+  `v1.0.0`** hourly price integration (`TylerHampton/aux-forever-companion`, System Tray default,
+  opt-in Windows Task, PowerShell alternative, GitHub Attestation, `0/69` VirusTotal), crafting
+  shopping list and opt-in alt inventory tracking including active AH listings (`FB-023`, `FB-070`),
+  four bug fixes (`FB-065` Forever parent realm/ruleset SavedVariables & surnames + 32-bit overflow
+  guard, `FB-076` recipe tooltip crafted-item bug, `FB-073` Blizzard UI 1% scale distortion, `FB-072`
+  Waylaid Crate Apprentice Curiosities tooltip), Auctions tab `Total` column (`FB-077`), and keeping
+  typed partial quantity after posting on the Post tab (`FB-071`).
+- **0.10.0.1 (released 2026-12-02, PR #51) and Companion `v1.0.1` (PR #3):** granular scan-age
+  timestamps (`<1m` to `>30d`) with 5-tier freshness colors and persisted `#seen` local timestamps,
+  Auctions sold stack math fix (`FB-080`), Auctions `Gold in mail:` total (`FB-081`), Sniper empty
+  table hover fix (`FB-082`), Sniper Alt-click shortcut (`FB-083`), and Companion App opt-in Start
+  minimized in tray with Windows (`v1.0.1`).
+- **0.10.1 (planned by Tyler 2026-11-23, 2026-11-29, and 2026-12-02; shifted from 0.9.2):** Sniper
+  speedups and Companion App pre-filter/notice integration (`docs/sniper-research-pointblanksniper.md`),
+  sleeker Posting Rules based on usual price (`FB-031`, floor/normal/ceiling, mockup first), the
+  History pop-out window combining Ledger (`FB-069`) + 30-day Price History graphs (`FB-074`,
+  `FB-030`; Option A mockup approved 2026-11-29), buy-all-in-tier commodity keybind (`FB-075`),
+  configurable Live scan interval (`FB-084`), Waylaid Crate Merchant's Favor / Craftsman's Writs
+  (`FB-059`, `FB-042`, `FB-020`, pending in-game screenshots + mockup), and BagPad Forever outreach
+  (`FB-078`).
+- **0.11 (final beta before 1.0, shifted from 0.10):** recipe profit list across known recipes
+  (`FB-079`), Neutral AH (pending E2), Full scan / Sniper speed pass, and 1.0 readiness.
 
 ## 0.8: released 2026-11-08 (planned by Tyler, 2026-10-17)
 
@@ -56,19 +86,175 @@ Only these three (Tyler, 2026-10-20): gamepad support, Waylaid crates, gear vers
   counted the exact version right ("Tied with 4 others"). To decide for 0.8: compare with the
   exact version, every version of the same name, or show both (mockup first).
 
-## 0.9: planned (Tyler, 2026-10-20: "Any of the shopping lists, list stuff I talked about, we'll save that for 0.9")
+## 0.9: released 2026-11-22 (builds 1 to 4, all tested in game by Tyler)
 
-- **Craftsman's Writs** (from FB-020, Harro22; Tyler, 2026-10-20): a writ asks for one crafted
-  item; show whether buying it or crafting it is cheaper. Built on the shopping list.
-- **Shopping list for crafting** (FB-023, Kortan): pick a recipe, type how many to craft, see
-  what is still needed (bags counted, the bank once opened) and where each material is cheaper,
-  auction house or vendor, then buy down the list. One recipe at a time. Likely home: a Shopping
-  sub tab in Search, reached from the profession window (mockup first). Open for Tyler: compare
-  crafted materials with crafting them; which price the list shows.
-- **What your other characters hold** (from FB-023, Kortan; Tyler, 2026-10-20: "could be a thing
-  that is so valuable to build in that we just save it for 0.9"): each character, when logged in
-  with aux, records its bags, bank and mail; the shopping list and tooltips then count them.
-  Options and trade-offs: `docs/status.md`, 2026-10-20.
+- **Narrower Sniper** (FB-055, build 4): slim Watch bar (Option A) with quick chips (All, Trade
+  Goods, Consumables, Recipes), More... menu with Forever Categories + pinned Search Favorites, and
+  minimum Quality picker, restarting immediately on mid-round scope switch (Trade Goods verified at
+  491 items in 0.1s to 0.2s in game).
+- **Settings outside the auction house** (FB-057, LLanwrst and jebbush, build 3): registered an
+  `auxForever` panel in Blizzard's Options > AddOns (`Settings.RegisterCanvasLayoutCategory`,
+  confirmed Seen on Forever) synced with the auction house Settings popup, added `/aux settings`
+  and Clear post prices / Clear item cache buttons with confirmation, and listed `/aux settings` in
+  `/aux` help.
+- **Buying, confirming and declining keybinds** (FB-063, khorrs, build 2): added `Bindings.xml`
+  (full game restart on first install) for Buy, Confirm, Cancel/Decline, and Buy or confirm on the
+  active Search or Sniper buy bar through WoW's Options > Keybindings > auxForever.
+- **Settings, tooltips, and QoL (builds 2 to 4):**
+  - Full-stack tooltip prices by default with Shift for 1 item, plus `/aux tooltip stack` (FB-058,
+    jebbush; build 2, minimalist Option B in build 3).
+  - Removed `seen` and `for N` from tooltips, aligned Professions crafting hover tooltips,
+    left-anchored right-column Settings tooltips, and trimmed UI wording (T1 to T6, builds 3 & 4).
+  - Auto Full scan toggle on AH open + `/aux auto scan` (FB-032, Chawitsch; build 2).
+  - Toggle to hide the Professions window Materials / profit line + `/aux crafting cost`, on by
+    default (FB-061, LLanwrst; build 2).
+  - Right-click bag item to sell from any tab + `/aux right click post`, on by default (FB-062,
+    rokstar8872, deep_structure, bubbledn42; build 2, default on build 3).
+  - Default buy quantity (`1` or `Stack`, default `1`) under Settings > Buying + `/aux buy quantity`
+    (FB-066, user_ivpyccljovcjne72; build 4).
+- **Bug fixes and reliability foundation (builds 1, 2, 4):**
+  - Fast tooltip-word search fix for generic green random-suffix gear with `Equip:` stats (FB-064,
+    RushJet1; build 4).
+  - Dungeon / tooltip error hardening against secret values and conjured items (FB-056,
+    user_kc0ds7pqedmptpep; build 1).
+  - Sniper multi-version K^2 fix, Search split gear-ending rows fix, Sniper bought confirmation fix,
+    synchronous Buy/Post/Cancel events, throttle-freeze timeouts, timeout-safe refreshes, scan
+    priority coordinator, unified Post state machine, S-09 trade-good receipt cleanup, crate
+    Equip/proc caching fix, and 7 missing tooltip stack-count getters.
+
+## 0.10: active (milestone release; build 1 awaiting in-game testing)
+
+Promoted from `0.9.1` to `0.10` on 2026-11-30 (Tyler) to mark the Companion App integration milestone.
+
+- **Companion App integration (optional, built 2026-11-30):** paired with the standalone open-source
+  `TylerHampton/aux-forever-companion` repo (hourly Blizzard Battle.net API publisher across US, EU,
+  KR, and TW on an orphan `data` branch + zero-background 87 KB Windows `.exe` + ~30-line PowerShell
+  option). `auxForever` auto-detects `auxForever_AppData\prices.lua` (`AUX_COMPANION_DATA`) matched
+  to `Region-Ruleset` + Faction, supplies plain-item market and 14-day usual prices right on login,
+  keeps random-suffix gear and newer in-game scans on local data, leaves Full Scan available as a
+  fallback while skipping redundant Auto Full scans when companion data is fresh (< 3 hours), and
+  adds **Settings > General > Companion App prices** + `/aux companion [on|off]`.
+- **Shopping list for crafting** (FB-023, Kortan): pick a recipe, type how many to craft, see what
+  is still needed (bags counted, bank/AH/mail once opened) and where each material is cheaper,
+  auction house or vendor, then buy down the list. One recipe at a time.
+- **What your other characters hold** (FB-023, Kortan; FB-070, deep_structure): opt-in per-character
+  tracking (off by default) recording bags, bank (once opened), active AH listings
+  (`OWNED_AUCTIONS_UPDATED`), and mail (once opened); the shopping list and tooltips count them when
+  enabled (`bags, bank, AH, mail`).
+- **Parent realm / ruleset SavedVariables key & Forever surnames fix (`FB-065`, marcus4555):**
+  Forever returns `""` from `GetRealmName()` (E12 `[Seen]`, 2026-11-25) and previously rotated
+  backend subrealms under one shared region + ruleset auction house. Saved data is now keyed by
+  `Region-Ruleset` (`US-Normal`, `US-PvP`, `US-RP`, `US-RPPvP`, `US-Hardcore`) using
+  `GetCurrentRegionName()` / `C_CVar.GetCVar("Portal")` + `C_GameRules.IsGameRuleActive(...)`,
+  character keys include Forever surnames (`CHARACTERNAME_SURNAME_SEPARATOR`), and a safe one-time
+  migration merges prior subrealm + blank-realm history points, post prices, searches, settings, and
+  inventory without touching other rulesets.
+- **Recipe item tooltip fix (`FB-076`, reebs071):** `tooltip_link` in `core/tooltip.lua` now prefers
+  `data.guid` before `data.hyperlink` and validates any resolved link against `data.id`, so recipe
+  tooltips price the recipe item itself instead of its nested crafted item.
+- **Blizzard UI full-scale off-screen parking (`FB-073`, user_dukecs8kvla8mj40 & marstech1):**
+  leaves `AuctionHouseFrame` at full scale and parks it off-screen (`x = -20000`) via panel and
+  `SetPoint` hooks (zero per-frame `OnUpdate` cost) instead of shrinking to 1% scale, fixing warped
+  Blizzard UI tabs, UI skins (EllesmereUI), and TSM's AH tab.
+- **Waylaid Crate tooltip fix (`FB-072`, sarrathsilentstrider):** strips Forever's named color tags
+  (`|cnIQ1:`), stops early bag hovers from locking a Waylaid Crate to non-crate for the session, and
+  falls back to rendered tooltip lines when `data.lines` omits the Use description.
+- **Auctions tab `Total` column (`FB-077`, ThePurplePhoenixx):** sortable `Total` column
+  (`qty x price per item`) right next to `Your price (per item)`.
+- **Post tab partial quantity persistence (`FB-071`, user_xfnva6wai40ziruy):** posting part of a
+  stack keeps the player's typed quantity (clamped to remaining stock) instead of resetting back to
+  Max after every post.
+
+## 0.10.1: planned (previously 0.9.2; Tyler, 2026-11-23, 2026-11-29, and 2026-11-30)
+
+- **Posting rules based on usual price, like TSM** (FB-031, user_yt0k9lezehn1ukm993387): design a
+  sleeker way to handle floor, normal, and ceiling posting rules on the Post tab (mockup first;
+  deferred by Tyler on 2026-11-23). Informed by TSM 4.15 research (`docs/tsm-research-4.15.md`):
+  render a live price ladder inside the Post tab's existing listings table (highlighted "Your post"
+  row + inline `Floor`, `Normal`, and `Ceiling` markers, click any listing to override) plus an
+  optional Bag Post Scan queue, with zero Groups or formula syntax.
+- **History pop-out window: Ledger + 30-day Price History graphs** (`FB-069`, slobbylimulator6900;
+  `FB-074`, user_ocz0x8hzb0rkl7me; `FB-030`, user_yt0k9lezehn1ukm993387; approved Option A mockup
+  `docs/mockups/history-popout-2026-11-29.html`, Tyler 2026-11-29):
+  - Movable floating pop-out opened from a **History** button next to the top-right Settings gear
+    and via `/aux history` anywhere in the world. Always opens to **Ledger** first, with **Price
+    History** as the second sub-tab.
+  - **Ledger (`FB-069`):** clean layout (3 summary cards for Earned, Spent, Net Cash Flow + Trades /
+    By Item table; no Ledger chart). Records auction buys and sales automatically (on by default,
+    180-day auto-trim) plus an expired/cancelled count per item and `Smart Avg Buy`, with an opt-in
+    **Your Avg Buy** switch under Settings > Tooltip Lines (off by default). Clicking any row jumps
+    to that item's Price History chart. Depends on `FB-065` and Experiment E1/E4 mail formats
+    (mailbox edge cases documented in `docs/tsm-research-4.15.md` Section 7.4).
+  - **Price History (`FB-074`, `FB-030`):** 30 days of daily price history by default (once Full
+    Scan SavedVariables memory impact is checked), daily Market Price chart (verify
+    `Frame:CreateLine()` on Forever with bar-texture fallback), toggleable Usual and Your Avg Buy
+    reference lines, bottom Supply bars from existing daily `units`, and a **Follow selection**
+    toggle so players can pin an item when comparing.
+- **Auctions tab polish (from TSM 4.15 research):** flag your lowest auctions that can be cancelled
+  and reposted significantly higher ("Underpriced"), plus an optional guard against cancelling
+  auctions that already have bids.
+- **Buy-all-in-tier commodity keybind (`FB-075`, larilille):** optional keybind to buy all units at
+  the selected/cheapest commodity price tier without typing the quantity.
+- **Waylaid Crate Merchant's Favor & silver reward + Craftsman's Writs** (`FB-059`,
+  sarrathsilentstrider; `FB-042`, user_tdsvrjvpe8rufw54; `FB-020`, Harro22): waiting on in-game
+  turn-in screenshots and tooltip mockups.
+- **Candidate (not decided by Tyler):** a controller button to search (`FB-053`; first an
+  experiment: can an addon bind the triggers), and a sortable Recipe Profit list (`FB-079`).
+
+## 0.11: final beta (previously 0.10; deep performance, polish, and 1.0 readiness)
+
+- **Granular scan-age timestamps and cleaner tooltip presentation (Tyler, 2026-11-21):** replace
+  coarse day-only scan ages (`today`, `3d`, `9d`) with finer intervals (such as minutes and hours
+  from the real scan timestamp), optional active supply count (`record.units`, like TSM 4.15's
+  `DBNumAuctions`), and a cleaner visual presentation in tooltips (mockup first).
+- **Full scan speed and memory pass:** direct history serializer/parser replacing generic
+  `persistence.read`/`write` on the hot path, skip per-auction `process_price` during Full scans,
+  skip `GetReplicateItemLink` on non-gear, share the sorted price array with Sniper, and test
+  `SendSellSearchQuery` (Experiment E9) to skip browse queries on known gear lists.
+- **Zero-cost idle UI and combat/background cleanup:** dirty-flag Search results summary and cached
+  `GetSelection()`, dirty-flag Post validation and skip bag tooltip scans when the AH is open,
+  skip empty midnight rollovers in `core/history.lua`, table-chain `libs/package.lua` `__index`,
+  unregister `GLOBAL_MOUSE_DOWN` on hidden popups, bucket event dispatch in `control.lua`, cache
+  gamepad popup lookup, and compact the 30,000-entry SavedVariables item cache.
+- **Remaining Tier 2 polish fixes:** vendor scan `hasExtendedCost`/0c guard, `gui/listing.lua` stale
+  rows on shortened scrolled lists, `gui/core.lua` unfocused right-click `block_focus`, `color.lua`
+  `|cFF` alpha byte, slash commands refreshing Settings, tab lookup by name instead of index,
+  Auctions tab `"Sold, money in the mail"` text, optional gold/percent threshold for "Confirm
+  before buying" (from TSM 4.15 research), and splitting the monolithic `tests/load_test.lua`.
+- **Sniper speed & workflow pass (from Point Blank Sniper research, 2026-11-23,
+  `docs/sniper-research-pointblanksniper.md`):** Price-Cap Early-Stop mode (whole-AH sniping under
+  a price cap in ~1 to 5s once E11a confirms ascending browse prices), streaming page-by-page
+  browse checks (pending E11b), `SearchForItemKeys` 100-item batch sniping for Search Favorites
+  (pending E10), opt-in "Stop & select on first deal" for 1-hotkey buying with `FB-063`, sorting
+  gear searches by `Buyout` (4) instead of `Price` (0), and "New" deal row highlights.
+- **Neutral auction house support (Booty Bay, Gadgetzan, Everlook; Tyler, 2026-11-23):** detect
+  when the player is at a neutral goblin auctioneer (pending Experiment E2 in-game check of the
+  `"npc"` unit token and zone; `C_AuctionHouse` has no neutral/cut API, `GetAuctionHouseDepositRate`
+  does not exist on Forever **[Code]**, and TSM 4.15.9 has zero neutral AH support **[Outside]**),
+  keep neutral scans out of faction price history (separate neutral history or skip recording),
+  separate remembered Post prices, and use the neutral 15% cut in the Post receipt and Sniper
+  profit math (once E2 confirms 15% in game).
+- **Settle remaining Forever AH unknowns** (E1: exact 5% cut and sale mail delay; E2: neutral
+  auction house listings, 15% cut, and `"npc"` detection; E4: expired auction deposit; E9:
+  `SendSellSearchQuery` suffixed gear; E10: `SearchForItemKeys`; E11: browse price order and
+  mid-browse search; E13: `C_EncodingUtil`).
+
+## 1.0: exit beta (agreed with Tyler 2026-11-21)
+
+- Bug fixes only from 0.11 testing, update `.github/workflows/release.yml` and
+  `.github/scripts/curseforge.sh` from prerelease/beta to full release, refresh CurseForge page
+  copy and screenshots, and ship 1.0.
+
+## Future ideas (post-1.0 / outside auxForever)
+
+- **auxForever Companion App follow-ups (`TylerHampton/aux-forever-companion`):** v1 shipped into
+  `0.10` with hourly US/EU/KR/TW Battle.net snapshots, a zero-background Windows Task Scheduler app,
+  and a plain-text PowerShell option. Future signing and polish: Microsoft Store MSIX ($0, zero
+  SmartScreen warning) and/or SignPath Foundation open-source code signing ($0), macOS/Linux
+  builds, and optional local SavedVariables backup.
+- **Best items to farm / GoldScout-style companion addon** (FB-060, XtreamCoder; Tyler, 2026-11-20:
+  do not build into auxForever, keep in mind for a potential separate addon later with `auxForever`
+  as an optional dependency reading prices through `AuxForeverAPI`).
 
 ## After 0.6: candidates for the next version (none decided)
 

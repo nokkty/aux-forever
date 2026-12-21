@@ -18,7 +18,9 @@ world:
 - the Sniper and the search results know what a good deal is.
 
 Prices are only as fresh as your last scan, so aux tells you at login when your last Full scan
-was. The game allows one Full scan every 15 minutes.
+was. The game allows one Full scan every 15 minutes. *(Prefer automatic hourly prices without manual
+Full scans? See the optional open-source **auxForever Companion** project at the bottom of this
+page.)*
 
 ## Beta
 
@@ -37,8 +39,10 @@ from aux on Classic:
   game always sells the cheapest units first. The buy bar offers quantities with their total cost,
   asks the server for the real price when you click Buy and buys only if it is no higher than the
   price on the button. If the price went up in the meantime, nothing is bought and the listings
-  are read again.
+  are read again. It starts at 1 by default (switch to a full stack in Settings or `/aux buy quantity`).
 - **Gear is bought one at a time** at the price on the button, and can still be bid on.
+- **One click buys.** For a second click first, turn on "Confirm before buying" in Settings
+  (`/aux buy confirm`): Buy then shows the price on a Confirm button, for trade goods and gear.
 - **Match the lowest price by default.** The Post tab starts at the cheapest listing's price, so
   prices do not slide one step lower with every new listing. On the modern auction house the newest
   listing at a price is said to sell first, which would make matching sell as fast as undercutting;
@@ -46,7 +50,7 @@ from aux on Classic:
   below when you want it.
 - **Gear with a random ending** ("of the Wolf") has its own price per ending, told apart by the
   item's name, as Blizzard's Sell window groups it.
-- **Full scans** are allowed once every 15 minutes.
+- **Full scans** are allowed once every 15 minutes (optional **Auto Full scan** on AH open in Settings).
 
 ## Features
 
@@ -55,8 +59,12 @@ from aux on Classic:
 - Completely independent replacement for the Blizzard auction house window, one click away from
   the unaltered Blizzard interface.
 - A resizable window that remembers its size and position.
-- Settings behind the gear: two themes (New, and Classic for the 0.5 look), background opacity,
-  window scale, the default auction length, and an on/off switch for each tooltip line.
+- Settings behind the gear at the auction house, and anywhere in the world under **Escape > Options >
+  AddOns > auxForever** (`/aux settings`): two themes (New, and Classic for the 0.5 look),
+  background opacity, window scale, default auction length, buying and posting toggles, Auto Full
+  scan, Professions cost line toggle, and an on/off switch for each tooltip line.
+- Optional buying keybinds under **Options > Keybindings > auxForever** for Buy, Confirm, Cancel,
+  and Buy or confirm (works on Search and Sniper).
 - Many convenient shortcuts.
 - Works with a controller in Forever's gamepad mode: the D-pad moves between controls, A presses,
   B goes back, X right-clicks, Y does the tab's main action (buy, post, start the Sniper), LB and
@@ -86,14 +94,16 @@ from aux on Classic:
   the search ran.
 - A buy bar under the results that never spends more than the price you saw.
 
-**Recipes**
+**Recipes & Crafting Shopping List**
 
 - With aux open at the auction house, the profession window gets a "Search in aux" button (or
-  Alt-click a recipe). aux searches the item the recipe makes and all its materials at once, and
-  the bar under the results adds up the materials, what the item sells for after the cut, and the
-  profit or loss.
-- Recipe searches stay in your recent and saved searches, labeled "Recipe", with the last profit
-  or loss in the quick search menu.
+  Alt-click a recipe). aux opens the dedicated **Shopping List** sub-tab with a **Craft** count
+  stepper, live **Have** and **Need** counts, **Best source** (**AH** vs cheaper unlimited
+  **Vendor**), batch cost and profit, and 1-click buying that pre-fills the exact remaining
+  quantity and auto-advances to the next needed auction house material.
+- Right-click any material to inspect its full listings on **Search Results** without losing your
+  Shopping List. Recipe searches also stay in your recent and saved searches, labeled "Recipe",
+  with the last profit or loss in the quick search menu.
 
 **Waylaid Crates**
 
@@ -104,22 +114,27 @@ from aux on Classic:
 
 **Sniper**
 
-- Watches the whole auction house round after round and lists deals as they appear: items below
-  vendor price, or well under their usual price, with a minimum profit. You set the percentage and
-  the profit.
+- Watches the auction house round after round and lists deals as they appear: items below vendor
+  price, or well under their usual price, with a minimum profit. You set the percentage and profit.
+- Narrow the Watch bar to a single category (**Trade Goods**, **Consumables**, **Recipes**, or any
+  category in **More...**), any pinned **Search Favorite**, and a minimum **Quality** (**Common+**
+  to **Epic+**) for sub-second rounds.
 - Every deal is checked against the item's real auctions before it is shown, and bought from the
   same buy bar as on the Search tab.
 - Deals show up while a round is still running. A sound (at most once every 10 seconds) and a
   flashing game icon for new deals; deals that sell are marked gone and sit at the bottom, and
   items you never want can be ignored.
 - The buy bar offers only the units that are a deal, and the Sniper waits while you buy.
-- Gray items are never deals, and a usual price counts only after 3 days of Full scans. The Sniper
-  says how far along your price history is, and warns when your last Full scan is getting old.
+- Gray items are never deals, and a usual price counts only after 3 days of Full scans (or
+  multi-day Companion App history). The Sniper says how far along your price history is, and warns
+  when your last scan is getting old.
 
 **Post**
 
 - Lists the auctionable items in your bags, the reagent bag included; hide the ones you never sell.
-- Trade goods are posted as one listing of any quantity, up to everything you have.
+- Trade goods are posted as one listing of any quantity, up to everything you have. Typing a partial
+  quantity keeps that number ready for your next post (clamped to remaining stock) instead of
+  resetting to Max.
 - Reads the existing auctions for the item and starts at the lowest price (or one step below in
   undercut mode). Click any listing to use its price instead.
 - Gear with a random ending is priced against listings of the same name only. When nobody sells
@@ -132,15 +147,20 @@ from aux on Classic:
 **Auctions**
 
 - Compares each of your auctions with the other sellers: undercut (and by how much), tied, lowest
-  or sold.
+  or sold, with a sortable **Total** column (`qty x price per item`) right next to your unit price.
 - "Cancel undercut" cancels the undercut ones, one click each, and shows what each cancel costs.
   Cancelled items come back by mail.
 
-**History**
+**History & Opt-in Alt Inventory**
 
-- Gathers price history from every search and scan.
+- Gathers price history from every search and scan (and blends optional Companion App hourly
+  snapshots automatically while keeping newer in-game scans and random-suffix gear local).
 - A single, simple but reliable historical value per item.
-- Tooltip with the historical value, vendor prices, disenchant value and more.
+- Tooltip with the full-stack historical value and vendor price by default (hold Shift for 1 item),
+  disenchant value and more.
+- Optional **Alt Inventory** tracking (completely off by default until turned on in **Settings >
+  Tooltip Lines > Inventory counts** or **Count alts** on the Shopping List) tracks bags, bank,
+  active auctions, and mail per realm and faction.
 
 ## Slash commands
 
@@ -149,10 +169,20 @@ from aux on Classic:
 **General**
 
 - `/aux` lists the settings.
+- `/aux settings` (or `/aux config`, `/aux options`) opens Options > AddOns > auxForever anywhere.
+- `/aux companion [on|off]` checks Companion App status or switches companion prices on or off.
+- `/aux price <item>` shows recorded price history (including Companion App breakdown when loaded).
 - `/aux scale factor` scales the window.
 - `/aux opacity N` sets the background opacity, from 50 to 100 percent.
 - `/aux undercut` explains undercutting on Forever; `/aux undercut on|off` sets undercut mode.
   It always starts off when the auction house opens.
+- `/aux buy confirm` turns the second Confirm click on or off before buying.
+- `/aux buy quantity 1|stack` sets whether the Search buy bar starts at 1 unit or a full stack.
+- `/aux right click post` controls whether right-clicking a bag item always opens the Post tab.
+- `/aux auto scan` toggles automatic Full scan when opening the auction house.
+- `/aux crafting cost` shows or hides the Materials and Profit line in the Professions window.
+- `/aux inventory on|off` turns opt-in Alt Inventory tracking on or off (starts off).
+- `/aux clear inventory` wipes saved Alt Inventory snapshots.
 - `/aux ignore owner` stops waiting for owner names when scanning.
 - `/aux action shortcuts` enables the Alt-click shortcuts for buyout, bid and cancel.
 - `/aux post bid` adds a bid price to the Post tab.
@@ -163,19 +193,21 @@ from aux on Classic:
 - `/aux debug list` times the item list of the whole auction house.
 - `/aux memory` says how much memory aux uses, and how much is left after a cleanup (the rest is
   garbage the game frees over time).
-- `/aux memory detail` also lists what aux keeps: Sniper, price history, searches, Post, tooltips
-  and events. Useful for bug reports about memory.
+- `/aux memory detail` also lists what aux keeps: Sniper, price history, searches, Post, tooltips,
+  inventory and events. Useful for bug reports about memory.
 
 **Tooltip**
 
-The same lines can be turned on and off in Settings (the gear), under Tooltip lines (from 0.6).
+The same lines can be turned on and off in Settings (the gear or `/aux settings`), under Tooltip lines.
 
+- `/aux tooltip stack` (show full-stack prices by default, hold Shift for 1 item)
 - `/aux tooltip value`
 - `/aux tooltip daily`
 - `/aux tooltip disenchant value`
 - `/aux tooltip disenchant distribution`
 - `/aux tooltip merchant buy`
 - `/aux tooltip merchant sell`
+- `/aux tooltip inventory` (opt-in Owned counts across characters; off by default)
 - `/aux tooltip money icons`
 
 ## Usage
@@ -193,8 +225,9 @@ The same lines can be turned on and off in Settings (the gear), under Tooltip li
 **Search**
 
 - Tab accepts an autocompletion.
-- Right-click, Shift-click or Alt-click an item in your bags to search for it (from the Sniper,
-  Auctions or Bids tab too: aux switches to Search).
+- Shift-click or Alt-click an item in your bags to search for it (from the Sniper, Auctions or Bids
+  tab too: aux switches to Search). Right-clicking a bag item opens the Post tab by default
+  (turn off "Right-click bag to sell" in Settings if you prefer right-click to search).
 - The clock button next to the arrows opens your quick searches. Pin the ones you use often.
 - Alt-click a recipe in the profession window to search it with its materials.
 
@@ -226,7 +259,8 @@ Simon's [aux page](https://www.curseforge.com/wow/addons/aux) describes every fi
 
 - **Value** in tooltips is the market price from your latest look at an item (a Full scan or a
   search): the middle price of the cheapest twentieth of what was listed, so one odd cheap auction
-  does not set it. It shows when aux saw it ("seen today", "seen 3 days ago").
+  does not set it. It shows the full stack price by default (hold Shift for 1 item) with a compact
+  scan age (`today`, `3d`, dimmed when older).
 - **The usual price** is a median of up to 14 days, recent days counting more. The Sniper and the
   % columns compare against it, and tooltips show it as a percent after Value ("Value: 2s (67%)"),
   in the same colors as the % columns.
@@ -239,6 +273,31 @@ Simon's [aux page](https://www.curseforge.com/wow/addons/aux) describes every fi
 Install with the CurseForge app, or download the file, unzip it and copy the `auxForever` folder
 into your Forever `Interface\AddOns` folder. If you tried an early test copy named `aux-addon`,
 delete it so the two don't load together.
+
+## Optional: auxForever Companion (Open-Source Project)
+
+[![auxForever Companion](https://raw.githubusercontent.com/TylerHampton/aux-forever/main/docs/images/companion-banner.png)](https://github.com/TylerHampton/aux-forever-companion)
+
+auxForever works completely standalone with its built-in Full scan. If you also want automatic
+hourly price snapshots across US, EU, KR, and TW markets without running manual scans, see the
+separate free MIT open-source **[auxForever Companion project on GitHub](https://github.com/TylerHampton/aux-forever-companion)**:
+
+- **Open source and verifiable:** Built on GitHub Actions from public source code with a
+  cryptographic [GitHub Build Provenance Attestation](https://github.com/TylerHampton/aux-forever-companion/attestations/75589315),
+  published SHA-256 checksum, and a **[VirusTotal report](https://www.virustotal.com/gui/file/24957fa0fe91a4505ea9a9d999b5190f7e074288d4aba7b6e42f320e9fab7c32)**.
+- **Transparent and read-only:** No login, no uploads, no telemetry, and no auto-updater. Fetches
+  only public numeric price JSON over HTTPS `GET` and writes a static
+  `Interface\AddOns\auxForever_AppData\prices.lua` table (never touches `WTF` or `SavedVariables`).
+  Includes built-in buttons to inspect the last HTTP request, open `prices.lua`, or open Windows
+  Resource Monitor.
+- **Installs nothing in Windows by default:** Portable ~102 KB Windows utility defaulting to
+  **System Tray (Hourly)** (exits cleanly with **Quit App**), with an optional opt-in **Start
+  minimized in tray with Windows** checkbox (confirmation popup + 1-click removal), **Manual Only**,
+  an explicitly confirmed opt-in **Windows Task** option, and a readable 30-line
+  [PowerShell script](https://github.com/TylerHampton/aux-forever-companion/blob/main/scripts/update-prices.ps1)
+  if you prefer not to run any executable. *(Unsigned open-source binary: if Windows SmartScreen
+  prompts on first launch, check the SHA-256 hash and GitHub Build Attestation or use the
+  PowerShell option.)*
 
 ## Credit and license
 

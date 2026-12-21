@@ -23,6 +23,10 @@ mockup).
 
 ### Result tables (Search results, Sniper, Auctions, Bids; `gui/auction_listing.lua`)
 
+The Upgrades tab's table (2026-11-17) works like Search: a click selects a row and the buy bar
+under it offers that item (after reading its auctions); right-click searches for it on the Search
+tab; Shift and Ctrl as below.
+
 | Click | Search | Sniper | Auctions | Bids |
 | --- | --- | --- | --- | --- |
 | Left-click a row | Select (buy bar shows it) | Select and hold the rounds; click again to let go | Select | Select |
@@ -79,7 +83,7 @@ unchanged; modifier clicks (Shift, Ctrl, Alt) have no pad button.
 | --- | --- |
 | A | Left-click (a text box: start typing; a dropdown option: its mouse-down) |
 | X | Right-click |
-| Y | Left-click on the tab's main button: the buy bar's Buy (Search; one press buys since 0.8.2.1 build 7), Start/Stop (Sniper), Post, Cancel (Auctions), Buyout (Bids) |
+| Y | Left-click on the tab's main button: the buy bar's Buy (Search; one press buys since 0.8.2.1 build 7, Buy then Confirm with "Confirm before buying" on, 0.8.2.2), Start/Stop (Sniper), Post, Cancel (Auctions), Buyout (Bids) |
 | B | Escape: closes a dropdown, typing, a popup, then aux |
 | LB / RB | Left-click on the previous / next tab; past the tabs, the frame moves to Settings, Full scan, Blizzard UI |
 
@@ -173,11 +177,23 @@ Tyler approved the standard and the hover hint mockup on 2026-10-07 ("Everything
 - Not changed: Shift and Ctrl on rows, the Alt shortcuts, right-click on text boxes, the Sniper's
   hold (part of the Sniper rework, `docs/roadmap.md`).
 
-### For the session building 0.5
+### Built in 0.9 (2026-11-21)
 
-- Show Tyler the standard table above (and the hover hint mockup) for an OK before changing clicks.
-- `core/shortcut.lua` is where bag clicks go; right-click on a bag item is not a modified click,
-  so it needs Blizzard's bag click code checked first (FB-002).
-- Update the Usage section of `docs/curseforge-description.md` and `docs/curseforge.md` to match.
-- Tests: each click rule above that changes gets a test (the harness can call the handlers; see
-  AGENTS.md, Tests). In-game checks go into `TESTING.md`.
+- Right-click bag item to sell (`FB-062`, on by default since 0.9 build 3, Settings > Posting >
+  "Right-click bag to sell" or `/aux right click post`): when enabled, right-clicking a bag item
+  while aux is open switches to the Post tab (looked up by name) and loads the item, matching
+  Blizzard's default auction house habit. Shift-click and Alt-click stay tab-aware.
+- Keybinds (`FB-063`, `auxForever/Bindings.xml`, Options > Keybindings > auxForever): optional
+  keyboard or mousewheel bindings for **Buy**, **Confirm purchase**, **Cancel / decline purchase**,
+  and **Buy or confirm**. They act on whichever buy bar (Search or Sniper) is visible while aux is
+  open, ignore presses while typing in an edit box, and keep Buy and Confirm separate so mashing Buy
+  cannot accidentally confirm when "Confirm before buying" is enabled. Does not collide with
+  gamepad override bindings (`gamepad.lua`).
+
+### Built in 0.10.0.1 (2026-12-02)
+
+- Sniper Alt-click shortcut (`FB-083`, `tabs/sniper/core.lua` and `tabs/sniper/frame.lua`): when
+  `/aux action shortcuts` is enabled, Alt-left-click (buy) and Alt-right-click (bid) on the active
+  selected Sniper deal trigger the buy bar, matching Search, Auctions, and Bids. Alt-clicking an
+  unselected deal selects and loads it first without acting on the previous selection.
+

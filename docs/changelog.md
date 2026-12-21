@@ -6,6 +6,406 @@ CurseForge file's changelog box.
 A change that comes from a player's feedback credits them by in-game name at the end of its line:
 "(suggested by Darkhorse)" or "(reported by Darkhorse)". Who to credit is in `docs/feedback.md`.
 
+## Unreleased (Upgrades tab, branch `search-upgrade-support`)
+
+### Upgrades tab (new)
+
+- A new tab after Sniper finds gear upgrades. Pick your spec and a slot (Head, Ring, Two-Hand and
+  so on) and press Search: aux looks at that slot's gear you can use, scores each item by your
+  spec's stat priority, and lists the ones that beat what you wear, with the gain and the stats that
+  change. Rings and trinkets are compared with the weaker of the two you wear, a two-hander with
+  both hands. Your spec, slot and level choice are remembered for each character.
+- The stat priorities come from Icy Veins' WoW Forever guides, one per spec, with calibrated
+  point-equivalent weights anchored to each spec's main stat. Combat ratings (Hit, Crit, Haste,
+  Expertise, Armor Pen, Dodge, Parry, Block) are converted to percent using Forever's rating rates,
+  combined Spell Power counts for healers as well as casters, matching spell school bonuses count
+  (capped against double-counting multi-school items), and main-hand, off-hand (50%), and ranged
+  weapon DPS are weighted separately.
+- Attack Power counts for physical specs, worth what the Strength or Agility that gives it is
+  worth (from each guide: a Warrior's Strength gives 2 Attack Power, a Rogue's Agility 1).
+- Random endings ("of the Bear", "of the Owl", ...) count: each ending's stats are read from one
+  of its auctions after the search (the item list alone gives only the plain item's stats, so
+  every ending scored the same). The first search of a slot takes a little longer while it reads
+  them; the line above the table shows "Reading the stats of each ending (5 of 20)". What it reads
+  is saved, so later searches, even after logging out, do not read it again. It is read again after
+  a game patch and after 30 days, and Settings, Upgrades, "Stat weights" has a Clear button.
+  Endings are read only for items at least three quarters of your level (at 60: level 45 and up),
+  so a high-level character's first search does not read hundreds of auctions for old gear. Lower
+  items are still listed and scored, without their ending, and the line above the table counts
+  them.
+- A Full scan saves the stats of every random ending it sees, for every level and class, and
+  refreshes the ones already saved. It asks the auction house for nothing extra (the scan already
+  has each listing's link) and reads them after "Full scan complete", a few at a time, so the scan
+  is no slower. After a Full scan, the Upgrades tab can skip its own reading step. Endings the
+  game had not loaded yet are tried again for a few seconds.
+- The Upgrades tab recommends a Full scan first when none ran in the last day: a gold tip above
+  the table before you search, and a note while it reads endings.
+- Buy right on the Upgrades tab: click a row and the buy bar under the table reads that item's
+  auctions and shows Buy with today's cheapest price (it can differ from the row's price, which was
+  the lowest when you searched; the row then shows the new price). Nothing is bought until you
+  click Buy. Right-click a row to open that item on the Search tab instead.
+- A Per gold column: how many score points you gain for each gold the item costs, so a cheap small
+  upgrade and an expensive big one can be compared.
+- Change the stat weights yourself: Settings, Upgrades, Stat weights, Edit (also in Escape,
+  Options, AddOns, auxForever while aux is open; or Change weights on the tab). One number per stat for each spec, kept for each character; your numbers show in gold,
+  and Reset to defaults brings back the guide's.
+- Post, Auctions and Bids moved one place to the right. With a gamepad, Y presses Search on the
+  Upgrades tab, and with a row of its table in focus, Y buys that row: the first Y reads its price
+  (the hint says "Y Get price"), the second buys it ("Y Buy").
+- Gamepad: down on the D-pad from the Req, iLvl or Item column header of the Upgrades table goes to
+  the first item under it. It went back to the slot buttons beside the table; the other headers
+  already worked. The same rule applies on every tab: a control that spans the gold frame's
+  position counts as straight below or above it.
+- Gamepad: X on the Post tab toggles "Hide from this list" for the selected item.
+
+## 0.10.1 (2026-12-09)
+
+**Full game restart required** when updating to `0.10.1` (two new files added: `core/ledger.lua`
+and `gui/history_frame.lua`; `/reload` alone will not load them).
+
+### History Pop-Out: Accounting Ledger and 30-day Price History graphs
+
+- **Floating History window:** Opens from the new **History** button in the top right of the
+  auction house (beside the Settings gear), from the gamepad top bar, or anywhere in the world with
+  `/aux history` (or `/aux history <item>` to jump directly to an item's chart). Remembers its
+  dragged screen position and always opens on **Ledger** first unless opened directly for an item.
+- **Accounting Ledger (`FB-069`, suggested by `slobbylimulator6900`):** Tracks faction-wide auction
+  sales and purchases across all characters with instant recording for aux AH buyouts and cancels,
+  plus passive mailbox capture for completed auction sales, won bids, Blizzard UI buys/cancels, and
+  expired auctions (ignoring `Sale Pending` invoices and deduplicating aux AH actions). Includes
+  **Earned / Spent / Net Cash Flow** summary cards, **Trades** and **By Item** views (with
+  **Exp / Canc** counts and profit), text/type/date filters, 180-day auto-trim, **Clear** with
+  confirmation (`/aux clear ledger`), a `Ledger:` line in `/aux memory detail`, and **Smart Avg Buy**
+  cost calculated from your newest owned units.
+- **Opt-in `Your Avg Buy` tooltip line:** Off by default under Settings > **Tooltip Lines**
+  (**Your Avg Buy**) and `/aux tooltip avg buy [on|off]`. Scales with the hovered stack quantity
+  just like `Value:`.
+- **30-day Price History charts (`FB-074`, suggested by `user_ocz0x8hzb0rkl7me`; `FB-030`,
+  suggested by `user_yt0k9lezehn1ukm993387`):** Expands daily price history storage up to 30 days
+  while keeping Sniper and `% Hist. Value` usual-price math anchored to the newest 14 days so
+  deal detection stays unchanged. Draws native line graphs with **14d / 30d** range switching,
+  **Supply bars**, **Usual** and **Avg Buy** overlays, hover crosshair and daily Market / Low /
+  Listed tooltip, item search + recent item chips, **Following AH selection** with a
+  **Pinned (locked)** toggle, and a `Your recent trades` list below the chart.
+
+## 0.10.0.2 (2026-12-09)
+
+**`/reload` is enough** when updating from `0.10` or `0.10.0.1` (no new files added).
+
+### Blizzard UI taint, window switching, and Full scan reliability
+
+- **Bank tab taint fix:** Removed all direct `UpdateUIPanelPositions` calls and moved every
+  confirmation and alert dialog out of Blizzard's shared `StaticPopup` system into auxForever's own
+  popup dialog, plus deferred coalesced bank inventory scans (`C_Timer.After(0)`), preventing the
+  `"auxForever has been blocked from an action only available to the Blizzard UI"` popup when
+  buying a bank tab (reported by Zetal).
+- **Clean `Blizzard UI` switch and `auxForever` return button:** Clicking **Blizzard UI** now cleanly
+  hides auxForever without closing the auction house so third-party tabs added to Blizzard's frame
+  (such as Upgrade Scout) never fight overlapping windows, and adds a 1-click **auxForever** button
+  in the top right of Blizzard's window to switch right back (reported by user_zp0qyjf6fnf6fjsr).
+- **Full scan throttle wait, retry, and Cancel button:** Full scans now wait for the auction
+  house throttle queue before requesting data, retry automatically up to 3 times if dropped, restore
+  the saved cooldown timer if cancelled or timed out without an answer, and turn the **Full scan**
+  button into a clickable **Cancel scan** button while waiting (reported by REWSTON).
+
+### Sniper, tooltips, and container sorting
+
+- **Sniper 3-day notice and Companion awareness:** Sniper no longer shows `"Usual-price deals need
+  3 days of Full scans."` once 3+ days of local or Companion App history exist, updates known
+  history days immediately when opening Sniper or starting a round, and checks active Companion
+  App data before showing the stale local Full scan warning (reported by takoh).
+- **Opt-in `Usual price` tooltip line and clearer Settings label:** Added an off-by-default
+  **`Usual price`** switch under Settings > **Tooltip Lines** (and `/aux tooltip usual [on|off]`) to
+  display your multi-day `Usual:` gold price in tooltips, and clarified the `% of usual` switch
+  label to **`% of usual (on Value)`** (reported by DancinDamage and disculpe967).
+- **Opt-in `AH supply` tooltip line:** Added an off-by-default **`AH supply`** switch under
+  Settings > **Tooltip Lines** (and `/aux tooltip listed [on|off]`) showing how many units of an
+  item are currently listed (`Listed: N`) from the freshest local scan or Companion snapshot
+  (suggested by deep_structure).
+- **Reset local price history for one item:** Added `/aux price reset <item>` (item link via
+  Shift-click or exact item name) to wipe one item's local price history immediately without
+  wiping your whole realm database (suggested by disculpe967).
+- **Sortable container `Slots` column in Search:** Bag and quiver searches now read slot counts from
+  Blizzard's `GetExtraBrowseInfo` (with `EXTRA_BROWSE_INFO_RECEIVED` updates and tooltip slot text
+  fallback), sort containers by slot size, and dynamically label the **`iLvl`** column as
+  **`Slots`** whenever container results are shown (suggested by jebbush).
+
+## 0.10.0.1 (2026-12-02)
+
+**`/reload` is enough** when updating from 0.10 (no new files added).
+
+### Granular scan-age timestamps and freshness colors
+
+- **Exact scan age in tooltips:** Replaced `"today"` and day-only labels with minutes, hours, and
+  days on item tooltip `Value:` lines and the Professions **Materials** hover tooltip (`<1m`,
+  `1m` to `59m`, `1h` to `23h`, `1d`, `14d 3h`, capped at `>30d`), and updated `/aux price <item>`
+  to match (`seen 42m ago`, `seen 14d 3h ago`).
+- **5-tier freshness colors:** Scan ages now use the same 5-tier color scale as `% of usual` in
+  both New and Classic themes: **blue** (`< 3h`), **green** (`3h` to `< 9h`), **yellow** (`9h` to
+  `< 24h`), **orange** (`24h` to `< 48h`), and **red** (`>= 48h`). Vendor material prices in the
+  Professions tooltip stay neutral gray.
+- **Persisted local scan timestamps:** Local in-game scans (Full Scan, searches, and random-suffix
+  gear) now save their exact timestamp in SavedVariables (backward compatible with existing
+  history). Exact ages survive `/reload` and midnight rollovers, and a newer in-game scan stays
+  ahead of an older Companion snapshot after `/reload`. Old pre-0.10.0.1 local records without a
+  timestamp yet fall back cleanly (`today` yellow, `1d` orange, `2d+` red) until their next scan.
+  `AuxForeverAPI` continues returning age in days for compatibility with other addons.
+
+### Auctions and Sniper fixes
+
+- **Auctions tab sold stack math fixed:** Fixed sold multi-unit commodity stacks multiplying
+  Blizzard's total incoming payout by the stack quantity a second time, which inflated both `Your
+  price (per item)` and `Total`. Sold stacks now show the real total sale payout in `Total` and the
+  real per-item price in `Your price (per item)` (reported by jebbush).
+- **Auctions tab Gold in mail total:** Added a `Gold in mail:` total at the top of the Auctions tab
+  summing all sold auctions awaiting mail delivery, shown cleanly whenever you have sold auctions
+  (suggested by jebbush).
+- **Sniper deals hidden while hovering empty table fixed:** Fixed Sniper pausing table redraws while
+  your mouse rested anywhere inside an empty Deals table or on blank space below rows, which hid
+  newly found deals until you moved the mouse out or switched tabs. Redraws now pause only when your
+  cursor is directly over a visible unpinned deal row (reported by user_vtclfg65t6y8kk7p).
+- **Sniper Alt-click shortcut:** Added Alt-left-click (buy) and Alt-right-click (bid) on the active
+  selected Sniper deal when `/aux action shortcuts` is enabled, matching Search, Auctions, and Bids.
+  Keyboard and mousewheel bindings are also available under **Options > Keybindings > auxForever**
+  (suggested by user_vtclfg65t6y8kk7p).
+
+## 0.10 (2026-12-01)
+
+**Full game restart required** when updating from 0.9 or 0.9.0.1 so the game loads the new Shopping
+List and opt-in Alt Inventory Lua files (and the optional `auxForever_AppData` companion folder).
+
+### Companion App integration (optional)
+
+- **Hourly prices without running a Full Scan:** auxForever now reads `auxForever_AppData\prices.lua`
+  written by the optional open-source **auxForever Companion** app (`TylerHampton/aux-forever-companion`,
+  MIT license, System Tray hourly default that installs nothing in Windows, Manual Only, opt-in
+  Windows Task Scheduler mode, plus a plain-text PowerShell script option). Covers US, EU, KR, and
+  TW across active rulesets and factions.
+- **Smart automatic blending:** Matches your current Region, Ruleset, and Faction automatically to
+  populate tooltip **Value**, 14-day usual prices (for Sniper, `%` columns, and filters), and listed
+  counts right after logging in. Newer in-game scans stay prioritized for the session, and
+  random-suffix gear (`of the ...`) stays on local in-game scans.
+- **Full Scan stays available as a fallback:** Built-in Full Scan is untouched if you do not use the
+  companion app or want a live snapshot. When companion prices are loaded and fresh (under 3 hours
+  old), auxForever replaces the login Full Scan tip with a loaded-status line and skips Auto Full
+  scan when opening the auction house. If `auxForever_AppData` is installed for a different region
+  or auction house, login chat, Settings, and `/aux companion` tell you which market is missing.
+- **Settings and slash commands:** Added **Settings > General > Companion App prices** (on by
+  default, showing your matched market and price age), `/aux companion [on|off]`, and a
+  **Companion App** breakdown line in `/aux price <item>`.
+
+### Crafting Shopping List and opt-in Alt Inventory
+
+- **Crafting Shopping List (`Shopping List` Search sub-tab):** Clicking **Search in aux** in the
+  Professions window or Alt-clicking a recipe now opens a dedicated **Shopping List** sub-tab with
+  a **Craft** count stepper (`-` / `+` / numeric input), live **Have** and **Need** counts,
+  **Best source** (**AH** vs cheaper unlimited **Vendor**, or **Not listed**), multi-tier commodity
+  totals, full batch cost and profit, and 1-click buying through the shared buy bar that pre-fills
+  the exact remaining quantity and auto-advances to the next unbought auction house material.
+  Clicking a vendor-cheaper material still lets you buy it on the auction house if you prefer, and
+  right-clicking any material inspects its full listings on **Search Results** without losing your
+  Shopping List. (suggested by Kortan)
+- **Opt-in Alt Inventory tracking (off by default):** Added optional per-character inventory
+  snapshots (bags, character bank and account bank once opened, active auction house listings, and
+  mailbox attachments once opened, per realm and faction). Starts completely off with zero active
+  event listeners until you turn on **Settings > Tooltip Lines > Inventory counts** (shows a
+  per-character `Owned` breakdown in item tooltips), flip **Count alts** on the Shopping List
+  (subtracts your bank, AH, mail, and other characters' stock from `Need`), or run `/aux inventory
+  on`. Added `/aux tooltip inventory on|off`, `/aux clear inventory`, and a **Clear inventory**
+  button with confirmation in **Options > AddOns > auxForever**. (suggested by Kortan and
+  deep_structure)
+
+### Auctions and Post improvements
+
+- **Auctions tab `Total` column:** Added a sortable **Total** column (`qty x price per item`) right
+  next to **Your price (per item)** on the Auctions tab so you no longer have to do mental math on
+  multi-unit listings or sales. (suggested by ThePurplePhoenixx)
+- **Post tab keeps your typed partial quantity:** Posting part of a stack (for example `1` out of
+  `20`) now keeps that number in the Quantity box (clamped to what is left in your bags) instead of
+  resetting back to Max after every post. Picking a new item or finishing the stack still starts at
+  Max as before. (suggested by user_xfnva6wai40ziruy)
+
+### Bug fixes
+
+- **Fixed SavedVariables splitting or disappearing across Forever subrealms and rulesets:** Forever
+  shares one auction house across backend subrealms within each region and ruleset, and
+  `GetRealmName()` now returns an empty string. Saved price history, Sniper data, favorites, post
+  prices, character settings, and alt inventory are now keyed by **Region and Ruleset** (such as
+  `US-Normal`, `US-PvP`, `US-RP`, `US-RPPvP`, `US-Hardcore`) with full Forever character surnames.
+  A safe one-time migration automatically merges your existing subrealm and blank-realm history
+  days together on login without mixing different rulesets. (reported by marcus4555)
+- **Fixed recipe tooltips showing the crafted item's price:** Hovering a recipe item (Plans,
+  Pattern, Schematic, Recipe, Formula) now shows `Value:`, `Vendor:`, `Today:`, and `Owned:` for
+  the **recipe item itself** instead of the crafted item it teaches. (reported by reebs071)
+- **Fixed distorted Blizzard UI window and UI skin / TSM conflicts:** Clicking **Blizzard UI** no
+  longer opens a warped or overlapping window or breaks UI skins (such as EllesmereUI) and TSM's
+  auction house tab. auxForever now keeps Blizzard's window at full scale and parks it off-screen
+  when hidden using panel hooks instead of shrinking it to 1% scale. (reported by
+  user_dukecs8kvla8mj40 and marstech1)
+- **Fixed Waylaid Crate: Apprentice Curiosities missing "Cheapest fill price":** Crate tooltip
+  parsing now strips Forever's named color tags (`|cnIQ1:`), stops early bag hovers before spell
+  text loads from hiding a crate's fill lines for the rest of the session, and falls back to
+  rendered tooltip lines if tooltip data omits the Use text. (reported by sarrathsilentstrider)
+
+## 0.9.0.1 (2026-11-23)
+
+Hotfix for multi-item gear posting on the Post tab. No new files; **`/reload` is enough** when
+updating from 0.9.
+
+### Post tab fixes
+
+- **Fixed multi-item gear posting reporting 1 item short and leaving a ghost item:** Posting 2 or
+  more copies of a piece of gear listed every auction, but aux finished waiting before the last
+  item cleared your bags, printed `Posted 1 of 2` (or `7 of 8`, `2 of 3`), and left a stale
+  `1 in your bags` row in the Post tab whose next click failed with `Not posted: the item is no
+  longer in your bags.` aux now waits until all posted units leave your bags (also fixing trade
+  goods posted across multiple bag stacks).
+- **Fixed multi-item gear batches timing out after 5 seconds total:** Posting 8 or more pieces of
+  gear now resets the 5-second silence timer as each auction creates instead of capping the whole
+  batch at 5 seconds.
+- **Kept the Post tab bag list synced with your bags:** The Post tab now refreshes its bag list
+  when your bags change while the tab is open (and removes vanished items right away), with zero
+  extra work while the Post tab is closed.
+
+## 0.9 (2026-11-22)
+
+Narrower Sniper (quick category chips, Search Favorites, and minimum quality), Blizzard Options >
+AddOns > auxForever settings panel, buying keybinds, customizable defaults (full-stack tooltips,
+default buy quantity, right-click bag to sell, Auto Full scan, Professions cost line toggle), and
+reliability and search fixes. **Full game restart required** when updating from 0.8.2.2 so the game
+loads the new `Bindings.xml` keybinds.
+
+### New options and keybinds
+
+- **Narrower Sniper:** Added a slim **Watch** bar on the Sniper tab with quick chips
+  (**All**, **Trade Goods**, **Consumables**, **Recipes**), a **More...** menu with every auction
+  house category plus your pinned **Search Favorites**, and a minimum **Quality** picker
+  (**Common+**, **Uncommon+**, **Rare+**, **Epic+**). Narrowing to a category or Favorite drops
+  rounds from ~38s+ down to a few seconds and restarts immediately when switched mid-round.
+  (reported by khorrs)
+- **Settings outside the auction house:** Added an **auxForever** settings panel under **Escape >
+  Options > AddOns > auxForever** (also reachable anywhere via `/aux settings`, `/aux config`, or
+  `/aux options`). Stays live-synced with the auction house Settings gear popup and includes
+  **Clear post prices** and **Clear item cache** buttons with confirmation prompts. (suggested by
+  LLanwrst and jebbush)
+- **Default buy quantity:** Added a "Default quantity" choice (**1** or **Stack**, default **1**)
+  under **Settings > Buying** (and `/aux buy quantity 1|stack`) so players can choose whether the
+  Search buy bar starts at 1 unit or a full stack. The Sniper always starts at the deal's units.
+  (suggested by user_ivpyccljovcjne72)
+- **Full-stack tooltip prices by default:** Vendor, Vendor Buy, Value, and Today lines now show
+  the price for the whole stack by default, and holding Shift shows the single-item price. Turn
+  off "Stack prices by default" in Settings (or `/aux tooltip stack off`) to restore the old
+  behavior. (suggested by jebbush)
+- **Keybinds for buying:** Added optional bindings under **Options > Keybindings > auxForever** for
+  **Buy**, **Confirm purchase**, **Cancel / decline purchase**, and **Buy or confirm**. Works on
+  the Search and Sniper buy bars, ignores presses while typing in an edit box, and keeps Buy and
+  Confirm separate so mashing Buy cannot accidentally confirm. (suggested by khorrs)
+- **Right-click bag item to sell:** Added a "Right-click bag to sell" toggle in Settings (and
+  `/aux right click post`, on by default) so right-clicking a bag item from any tab opens the Post
+  tab and loads it, matching Blizzard's default auction house. Shift-click and Alt-click stay
+  tab-aware. (suggested by rokstar8872, deep_structure, and bubbledn42)
+- **Auto Full scan:** Added an "Auto Full scan" toggle in Settings (and `/aux auto scan`, off by
+  default) to start a background Full scan automatically when opening the auction house if the
+  15-minute cooldown is over. (suggested by Chawitsch)
+- **Hide Professions cost line:** Added a "Professions cost line" toggle in Settings (and
+  `/aux crafting cost`, on by default) to hide the Materials and Profit line in the Professions
+  window live with no `/reload`, while keeping the "Search in aux" button at the auction house.
+  (suggested by LLanwrst)
+- **Cleaner tooltips and UI labels:** Removed `for N` and `seen ` clutter from item tooltips in
+  favor of compact ages (`today`, `3d`, dimmed `9d`), aligned Professions crafting hover tooltips so
+  ages and percentages sit in front of costs, anchored right-column Settings hover tooltips inside
+  the window, and tightened wording across the Post receipt, Buy bar, crafting hover, and Sniper
+  empty state.
+
+### Reliability and bug fixes
+
+- Fixed Fast tooltip-word searches (such as `armor/miscellaneous/finger/spell`) missing random-suffix
+  green gear whose stats are `Equip:` lines (like `"of the Channeler"`). Fast searches now check
+  Blizzard's sample auction link first and fall back to reading the item's listings only when suffix
+  stats are still missing. (reported by RushJet1)
+- Hardened item tooltips and tooltip scanning against Blizzard secret values, missing font strings,
+  nil conjured-item globals, nil usual values in Today lines, and redundant `tooltip:Show()` calls
+  inside post-calls during dungeons and combat. Also added stack-count readers for mail, guild
+  bank, trade, and quest tooltips. (reported by user_kc0ds7pqedmptpep)
+- Fixed the Post tab receipt showing "Starting bids" and a leftover bid total when a trade good
+  has no valid buyout price typed yet.
+- Added a timeout when Forever's auction house throttle freezes (`IsThrottledMessageSystemReady`
+  stuck false) so scans and post-buy bucket refreshes end cleanly with a chat message instead of
+  hanging forever. Post-buy refreshes now also stop cleanly when the auction house closes.
+- Fixed the Sniper sending duplicate requests on multi-version gear (K versions of one gear ending
+  now take K requests per round instead of K*K) and fixed its green "Bought ..." confirmation
+  being wiped on the next frame after auto-deselecting a bought deal.
+- Fixed Search splitting one gear ending into two separate top-level rows when mixing bid-only and
+  buyout auctions.
+- Fixed Buy, Post, and Cancel missing instant errors or cancellations from the game (which caused
+  5-second false timeouts or rows stuck on "Cancelling..." for 10 seconds), fixed multi-item Post
+  hanging 5 seconds when bag updates arrive before the final multisell event, fixed Post cache
+  misses claiming "None for sale", and stopped gear buyouts from filling the Bids tab's saved bid
+  ID list.
+- Timed-out refreshes no longer wipe Search commodity rows, delete unopened fast rows, or falsely
+  mark Sniper deals as "Sold before you could buy it".
+- Added scan priority rules so background refreshes and watch rounds never cancel an active user
+  search or Full scan.
+- Fixed the Buy bar ignoring chip clicks while Confirm or Buying is active, anchoring the Quantity
+  box next to the last shown chip on small-stack items, updating immediately on purchase events,
+  and ignoring Enter in an emptied Quantity box.
+- Fixed the Waylaid Crate detector caching Equip and Chance-on-hit gear instead of re-scanning
+  their tooltips on every hover.
+
+## 0.8.2.2 (2026-11-20)
+
+Buying fixes, a faster Sniper and Live, gamepad item comparison and Full scan feedback polish from
+player comments and contributor pull requests. Nothing to do when updating; `/reload` is enough.
+
+### Sniper and Live
+
+- The Sniper looks at the auction house more often. Its rounds leave gray items out of the item
+  list (they were never a deal) and wait 1 second between rounds instead of 2.5. Almost all of a
+  round is waiting for the auction house, which sends the list 500 items at a time and answers
+  about one request every half second, so every page left out and every second of pause less
+  means a new deal is seen sooner. (reported by khorrs)
+- Live on the Search tab waits 2 seconds between rounds instead of 5. Watching one item, a round is
+  only a couple of requests, so the wait was most of the time between looks. (reported by khorrs)
+
+### Buying
+
+- A trade good's buy bar starts at 1. It started at a full stack, and since 0.8.2.1 one click on
+  Buy bought it, so a stray click could buy far more than you meant. The stack and the other
+  amounts are still one click away. The Sniper still starts at all the units of a deal, since
+  those cheap units are the deal. (reported by Tremulent)
+- After a purchase, Buy rests for a quarter of a second and says what was just bought. A second
+  click right after buying, as with the old Buy then Confirm, could buy a second time: on a quick auction
+  house the first purchase was already done and Buy was ready again. The same goes for Enter in
+  the quantity box and for gear, where the next auction at the same price is selected after you
+  buy one. (reported by Tremulent)
+- New setting: Confirm before buying (Settings, under Buying; also `/aux buy confirm`). When it is
+  on, Buy shows the price on a Confirm button and nothing is bought until a second click; Cancel
+  stands next to it. It works for trade goods and gear, on the Search and Sniper tabs, and with
+  the gamepad (Y twice). It is off unless you turn it on: one click buys, as in 0.8.2.1. With it
+  on, a trade good's price from the auction house is still never more than the price on the
+  button. (suggested by Tremulent)
+
+### Gamepad
+
+- On a row of the search results (and the Sniper, Auctions and Bids tables), the item's tooltip now
+  shows beside aux's window instead of over the rows, and for gear the item you wear in that slot
+  shows right under it, with the stat changes, so you can compare without the mouse. (contributed
+  by nokkty)
+
+### Full scan
+
+- When the auction house does not answer a Full scan, the chat message now notes that a recent Full
+  scan by another addon counts toward the server limit too. Clicking the Sniper notice's Full scan
+  button while on the 15-minute cooldown now prints when the next scan is allowed instead of doing
+  nothing. (suggested by Dragoy)
+
+### Chat commands
+
+- `/aux post bid on` turns bid prices on. Only `unit` and `stack` were known, so `on` turned them
+  off, and the help list showed the setting like an on and off switch. A word the command does
+  not know now changes nothing and lists the choices: on, off, unit or stack. (reported by
+  joker2206)
+
 ## 0.8.2.1 (2026-11-16)
 
 Fixes and speed from a full review of the code (2026-11-10,

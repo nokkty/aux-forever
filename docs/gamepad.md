@@ -16,14 +16,20 @@ Nothing in this file applies with mouse and keyboard: every part checks for game
 | A | Presses the control. A text box starts typing; a dropdown opens, then up and down walk its options and A picks one. On a Sniper deal, the gold frame then moves to the buy bar's Buy button once it shows. |
 | B | Closes what is open, in this order: a dropdown, typing in a text box, a popup (Settings, quick searches, the Filter Builder menu, aux's own popups), then aux. On the buy bar after a Sniper deal, B goes back to the deal. |
 | X | A right-click on the control: search from a bag item, add or remove a favorite, clear a text box. |
-| Y | The open tab's main action: Buy on Search (one press buys since 0.8.2.1 build 7), Start or Stop on Sniper, Post on Post, Cancel on Auctions, Buyout on Bids. |
-| LB / RB | Step through the top bar: the five tabs switch at once; after them come Settings, Full scan and Blizzard UI (A presses them). It wraps round at both ends. |
+| Y | The open tab's main action: Buy on Search (one press buys since 0.8.2.1 build 7; two, Buy then Confirm, with "Confirm before buying" on, 0.8.2.2), Start or Stop on Sniper, Search on Upgrades, Post on Post, Cancel on Auctions, Buyout on Bids. On Upgrades with a row of its table in focus: the first Y selects that row and reads its price (hint "Get price"), the next Y buys it (hint "Buy"); the game buys only inside a press, so the read cannot buy by itself. |
+| LB / RB | Step through the top bar: the six tabs switch at once; after them come Settings, Full scan and Blizzard UI (A presses them). It wraps round at both ends. |
 
 aux opens with the focus on the top-left control of the tab. The top bar is reached only with LB
 and RB, so the D-pad stays inside the tab. A strip under the window shows the buttons with the
 controller's own icons and what each does on the control in focus; Y shows only while its button
 can be pressed. Y never spends money on the Sniper: there, buying is A on the deal, then A on Buy (since
-0.8.2.1 build 7 there is no Confirm step).
+0.8.2.1 build 7 there is no Confirm step, unless "Confirm before buying" is on: then A on Confirm too).
+
+On a row of a results table (Search, Sniper, Auctions, Bids), the item's tooltip shows to the right
+of aux's window (to its left when the screen has no room on the right), where it covers no rows.
+For gear with something worn in its slot, the worn item's tooltip shows under it, with the stat
+changes, so the two read top to bottom; for rings, trinkets and one-handed weapons both worn items
+show, one under the other. The tooltip follows the gold frame as the D-pad moves and scrolls.
 
 The Blizzard UI button gives the pad back to Blizzard's own navigation while Blizzard's window is
 shown, and aux takes it again once it is hidden.
@@ -50,7 +56,10 @@ shown, and aux takes it again once it is hidden.
   corner, the close button and the top bar are left out. A visible frame in the `DIALOG` layer
   (Settings, quick searches, the Filter Builder menu, aux's dialog) keeps the focus inside it.
 - **Moving.** The nearest control in the pressed direction wins: distance along the direction plus
-  twice the distance across it. Up or down from a list row, when the nearest control is not a row
+  twice the distance across it. The distance across is measured to the control's nearest edge, so
+  it is 0 when the control spans the starting point (since 2026-11-23: a table row is as wide as
+  the table, and down from the Upgrades tab's Req, iLvl or Item header went to the slot buttons
+  beside the table). Up or down from a list row, when the nearest control is not a row
   of the same list, the list's scroll bar moves one row instead, while it can.
 - **Pressing.** A button with an `OnClick` gets `Click`; other frames get their mouse-down and
   mouse-up scripts. X does the same with the right button. Text boxes get `SetFocus`.
@@ -62,6 +71,16 @@ shown, and aux takes it again once it is hidden.
   definition (text, buttons, OnShow, OnAccept, OnCancel, OnHide, edit box), with the focus on
   Cancel or No when there are two buttons. With mouse and keyboard they are the game's popups as
   before.
+- **Item tooltips on result rows (PR #41, nokkty).** When the focus lands on a row of
+  `gui/auction_listing.lua`, aux shows `rt:ItemTooltip(row)` (the item and its click hint, also used
+  by the row icon's mouse hover) in `GameTooltip`, owned by aux's window, then Blizzard's comparison
+  (`GameTooltip_ShowCompareItem`, as the icon hover; it shows only for gear with something worn
+  there). Blizzard places `ShoppingTooltip1` and `2` beside the item; aux moves them under it
+  (aligned along the outer edge away from aux's window). When Blizzard places them again on late
+  item data, aux hooks `TooltipComparisonManager.AnchorShoppingTooltips` with `hooksecurefunc`
+  (confirmed in Forever's UI source, `Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua`,
+  **Code**) and puts them back, only while its own row tooltip is shown. Hooking a tooltip function
+  is not writing into the gamepad system. Mouse hovers are unchanged.
 - **Hints.** The strip is checked four times a second while it is shown, since buttons appear and
   grey out without a pad press, and redrawn only on a change. Nothing else runs on a timer, and
   nothing runs with aux closed or with mouse and keyboard.

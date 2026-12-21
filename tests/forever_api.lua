@@ -38,6 +38,11 @@ return {
       'SetFavoriteItem', 'ShouldAutoPopulatePrice', 'StartCommoditiesPurchase',
       'SupportsCopperValues',
     },
+    C_CVar = {
+      'AreCVarsLoaded', 'GetCVar', 'GetCVarBitfield', 'GetCVarBool', 'GetCVarDefault',
+      'GetCVarInfo', 'RegisterCVar', 'RemoveTempCVar', 'ResetTestCVars', 'SetCVar',
+      'SetCVarBitfield', 'SetTempCVar',
+    },
     C_Container = {
       'CalculateTotalNumberOfFreeBagSlots', 'ContainerIDToInventoryID',
       'ContainerRefundItemPurchase', 'GetBackpackAutosortDisabled', 'GetBackpackSellJunkDisabled',
@@ -71,6 +76,19 @@ return {
       'PlayerHasMaxQuantity', 'PlayerHasMaxWeeklyQuantity',
       'RequestCurrencyDataForAccountCharacters', 'RequestCurrencyFromAccountCharacter',
       'SetCurrencyBackpack', 'SetCurrencyBackpackByID', 'SetCurrencyFilter', 'SetCurrencyUnused',
+    },
+    C_GameRules = {
+      'AccountHasSDEnabled', 'AutoConnectToGameModeRealm', 'DoesGameModeHavePromo',
+      'GetActiveGameMode', 'GetCurrentEventRealmQueues', 'GetCurrentGameModeDisplayInfo',
+      'GetCurrentGameModeRecordID', 'GetDisplayedGameModeRecordIDAtIndex',
+      'GetForeverExperiencePreset', 'GetGameModeDisplayInfoByRecordID',
+      'GetGameModeGlueScreenName', 'GetGameModePromoGlobalString', 'GetGameRuleAsFloat',
+      'GetGameRuleAsFrameStrata', 'GetNumDisplayedGameModes', 'IsCharacterlessLoginActive',
+      'IsClassAllowedForGameMode', 'IsGameModeEnabled', 'IsGameRuleActive', 'IsHardcoreActive',
+      'IsMultiActionBarVisibilityForced', 'IsPersonalResourceDisplayEnabled', 'IsPlunderstorm',
+      'IsSDHDToggleEnabled', 'IsSelfFoundAllowed', 'IsStandard', 'IsWoWHack',
+      'SetForeverExperiencePresetPostLogin', 'SetForeverExperiencePresetPreLogin',
+      'SetSDHDToggleValue',
     },
     C_Item = {
       'ActionBindsItem', 'BindEnchant', 'CanBeRefunded', 'CanItemTransmogAppearance',
@@ -200,12 +218,12 @@ return {
       'GetRecipeSchematic', 'GetRecipesTracked', 'GetRecraftItems', 'GetRecraftRemovalWarnings',
       'GetRemainingRecasts', 'GetSalvagableItemIDs', 'GetShowLearned', 'GetShowUnlearned',
       'GetSkillLineForGear', 'GetSourceTypeFilter', 'GetTradeSkillDisplayName',
-      'HasFavoriteOrderRecipes', 'IsEnchantTargetValid', 'IsGuildTradeSkillsEnabled',
-      'IsNPCCrafting', 'IsNearProfessionSpellFocus', 'IsOriginalCraftRecipeLearned',
-      'IsRecipeFirstCraft', 'IsRecipeInBaseSkillLine', 'IsRecipeInSkillLine',
-      'IsRecipeProfessionLearned', 'IsRecipeTracked', 'IsRecraftItemEquipped',
-      'IsRecraftReagentValid', 'IsRuneforging', 'OpenRecipe', 'OpenTradeSkill',
-      'RecraftLimitCategoryValid', 'RecraftRecipe', 'RecraftRecipeForOrder',
+      'HasFavoriteOrderRecipes', 'HasNoReagentCost', 'IsEnchantTargetValid',
+      'IsGuildTradeSkillsEnabled', 'IsNPCCrafting', 'IsNearProfessionSpellFocus',
+      'IsOriginalCraftRecipeLearned', 'IsRecipeFirstCraft', 'IsRecipeInBaseSkillLine',
+      'IsRecipeInSkillLine', 'IsRecipeProfessionLearned', 'IsRecipeTracked',
+      'IsRecraftItemEquipped', 'IsRecraftReagentValid', 'IsRuneforging', 'OpenRecipe',
+      'OpenTradeSkill', 'RecraftLimitCategoryValid', 'RecraftRecipe', 'RecraftRecipeForOrder',
       'SetOnlyShowAvailableForOrders', 'SetProfessionChildSkillLineID', 'SetRecipeTracked',
       'SetShowLearned', 'SetShowUnlearned', 'SetSourceTypeFilter',
     },
@@ -1105,5 +1123,6 @@ return {
   },
   -- Enums the addon names that the documentation does not have
   undocumented_enums = {
+    'GameRule',
   },
 }
