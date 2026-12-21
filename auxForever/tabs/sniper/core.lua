@@ -224,16 +224,33 @@ end
 history_days, history_days_known = 0, false
 STALE_SECONDS = 2 * 24 * 60 * 60
 
+function M.refresh_history_days()
+    if history.max_complete_days then
+        local days = history.max_complete_days() or 0
+        history_days = days
+        history_days_known = days >= MIN_DAYS
+    end
+end
+
 -- The line next to the deal count: a warning when the last Full scan is more than two days old
 -- (usual prices may be out of date), or, while the price history is too short for deals against
 -- the usual price, how far along it is. nil when all is well. A warning, not a lock: below vendor
 -- deals need no history, and the game allows a Full scan only once every 15 minutes (Tyler, build 9).
-function M.history_notice(now, last_scan, days, known)
-    if last_scan and last_scan > 0 and now - last_scan > STALE_SECONDS then
-        local ago = floor((now - last_scan) / (24 * 60 * 60))
-        return 'Your last Full scan was ' .. ago .. (ago == 1 and ' day' or ' days') .. ' ago. Usual prices may be out of date.', 'stale'
+function M.history_notice(now, last_scan, days, known, comp_status)
+    local comp_fresh = comp_status and comp_status.enabled and (comp_status.age_seconds or 0) <= STALE_SECONDS
+    local local_fresh = last_scan and last_scan > 0 and now - last_scan <= STALE_SECONDS
+    if not comp_fresh and not local_fresh then
+        if comp_status and comp_status.enabled and (comp_status.age_seconds or 0) > STALE_SECONDS then
+            local ago = floor(comp_status.age_seconds / (24 * 60 * 60))
+            return 'Your Companion data is ' .. ago .. (ago == 1 and ' day' or ' days') .. ' old. Run the Companion App or a Full scan.', 'stale'
+        end
+        if last_scan and last_scan > 0 then
+            local ago = floor((now - last_scan) / (24 * 60 * 60))
+            return 'Your last Full scan was ' .. ago .. (ago == 1 and ' day' or ' days') .. ' ago. Usual prices may be out of date.', 'stale'
+        end
     end
-    if (known or not last_scan or last_scan <= 0) and days < MIN_DAYS then
+    local has_source = (comp_status and comp_status.enabled) or (last_scan and last_scan > 0)
+    if (known or not has_source) and days < MIN_DAYS then
         return 'Deals against the usual price start after ' .. MIN_DAYS .. ' days of Full scans; you have ' .. days .. ' so far.', 'thin'
     end
 end
@@ -826,6 +843,7 @@ function start_round()
 end
 
 function M.start()
+    refresh_history_days()
     running = true
     next_round_at = GetTime()
     update_controls()
@@ -897,18 +915,20 @@ end
 -- stay in place (pin_rows), so the mouse may rest there: Tyler, 0.8.2 build 7, "I can hear sounds
 -- like new entries should be popping up but they dont show up until I unselect" (the mouse stays on
 -- the row just clicked). A row below the selected one can still move, and waits.
-function mouse_on_moving_row()
+-- 0.10.0.1 (FB-082, user_vtclfg65t6y8kk7p): only pause table redraws when the mouse is actually
+-- over a visible deal row that could shift under the cursor. Previously `not checked` returned true
+-- for the entire `frame.listing.list` box, so hovering an empty table or empty space below rows
+-- hid newly found deals until the player moved the mouse out or switched tabs.
+function M.mouse_on_moving_row()
     if not frame.listing.list:IsMouseOver() then
         return false
-    elseif not checked then
-        return true
     end
     for _, row in pairs(listing.rows) do
         if row.record and row:IsVisible() and row:IsMouseOver() then
-            return not row.record.row_pin
+            return not (checked and row.record.row_pin)
         end
     end
-    return false -- the header or the empty space under the rows
+    return false -- empty table, the header, or the empty space under the rows
 end
 
 -- every frame while the tab is shown
@@ -957,6 +977,7 @@ function aux.event.CLOSE()
 end
 
 function tab.OPEN()
+    refresh_history_days()
     frame:Show()
     buy_bar.attach(frame.listing)
     if running and not active then
@@ -1202,7 +1223,7 @@ function show_item_bar(record)
                     if error == 'timeout' then
                         buy_bar.show_message('No answer from the auction house yet', 'It may still go through: check your mail before buying again', aux.color.red)
                     end
-                end)
+                end, {item_key = record.price_key or record.item_key, quantity = record.count or 1})
             end,
             on_bid = function()
                 aux.place_bid(record.auction_id, record.bid_price, function()
@@ -1218,6 +1239,21 @@ end
 function M.click_deal(record)
     if record and record == checked then
         listing:SetSelectedRecord()
+    end
+end
+
+-- 0.10.0.1 (FB-083, user_vtclfg65t6y8kk7p): Alt-click shortcut on the active selected Sniper deal
+-- (when /aux action shortcuts is enabled), matching Search, Auctions, and Bids. Guards on
+-- record == checked so Alt-clicking an unselected row selects and loads it into the buy bar first
+-- rather than acting on a previous selection.
+function M.alt_click_deal(record, button)
+    if not record or record ~= checked then
+        return
+    end
+    if button == 'LeftButton' then
+        buy_bar.primary_click()
+    elseif button == 'RightButton' then
+        buy_bar.bid_click()
     end
 end
 

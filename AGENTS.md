@@ -22,6 +22,14 @@ permission by email (quoted in `README.md`); he is not involved in this version.
   else is said with its label ("Blizzard's code shows X; not yet seen in game"). Retail WoW
   knowledge counts as Outside. A new fact goes into that file with its label; an Unknown that
   matters becomes an experiment there for Tyler.
+- **Check Blizzard UI code and avoid taint before writing code or tests (2026-12-09):** Before
+  touching any Blizzard frame, event payload, or UI global (such as `AuctionHouseFrame`,
+  `BankFrame`, `MailFrame`, `GetInboxInvoiceInfo`, or `UIPanel` / `StaticPopup` internals), read the
+  real Forever file in `Gethe/wow-ui-source` (branch `forever`) first instead of guessing from Retail
+  memory or writing assumed test stubs. Never call Blizzard layout or popup globals
+  (`UpdateUIPanelPositions`, `StaticPopup_Show`, `StaticPopup_Hide`, `ShowUIPanel`) from addon
+  code, and place any child button on a `PortraitFrameTemplate` frame above `NineSlice` (500) and
+  `CloseButton` (510).
 - The addon is the `auxForever/` folder. Players copy it into
   `World of Warcraft\_classic_beta_\Interface\AddOns`.
 - Released as a beta on CurseForge (unlisted). Page text and settings: `docs/curseforge.md`,

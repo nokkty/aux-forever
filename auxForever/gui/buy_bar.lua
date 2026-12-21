@@ -363,10 +363,13 @@ local function request_quote()
     end)
     listen('COMMODITY_PURCHASE_SUCCEEDED', function()
         if state ~= BUYING then return end
-        local bought, paid, on_success = current.quote_quantity, current.quote_total, current.on_success
+        local bought, paid, on_success, item_id = current.quote_quantity, current.quote_total, current.on_success, current.item_id
         kill_listeners()
         state = IDLE
         bought_message('Bought ' .. bought .. ' × ' .. current.name .. ' for ' .. money.to_string(paid, true), 'On the way to your mailbox')
+        if item_id then
+            require('aux.core.ledger').record_ah_buy(item_id .. ':0', bought, paid)
+        end
         do (on_success or pass)(bought) end
         -- the purchase can change the selection, which may already have moved the bar on
         if mode == COMMODITY and current then

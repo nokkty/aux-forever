@@ -5,6 +5,7 @@ local post = require 'aux.tabs.post'
 local info = require 'aux.util.info'
 local scan = require 'aux.core.scan'
 local money = require 'aux.util.money'
+local history = require 'aux.core.history'
 
 function status(enabled)
 	return (enabled and aux.color.green'on' or aux.color.red'off')
@@ -48,6 +49,10 @@ function M.memory_detail()
             local chars, inv_items = require('aux.core.inventory').memory_counts()
             return format('Inventory: %d characters tracked, %d item entries', chars, inv_items)
         end)(),
+        (function()
+            local tx_n, counts_n = require('aux.core.ledger').memory_counts()
+            return format('Ledger: %d trades, %d item counters', tx_n, counts_n)
+        end)(),
         format('Events: %d listeners, %d running tasks', aux.listener_count(), aux.thread_count()),
     }
 end
@@ -61,6 +66,32 @@ function SlashCmdList.AUX(command)
     if arguments[1] == 'settings' or arguments[1] == 'config' or arguments[1] == 'options' then
         -- 0.9 (FB-057, LLanwrst, jebbush): open Options > AddOns > auxForever anywhere
         aux.open_settings()
+    elseif arguments[1] == 'history' then
+        -- 0.10.1 (FB-069, FB-074): open History pop-out (Ledger first, or Price History for <item>)
+        local target = strmatch(command, '^%s*history%s+(.-)%s*$') or ''
+        local hf = require 'aux.gui.history_frame'
+        if target == '' then
+            hf.open('ledger')
+        else
+            local key
+            if strfind(target, 'item:', 1, true) then
+                key = info.link_price_key(target)
+            else
+                local item_id = info.split_ending(target)
+                if item_id and item_id > 0 then
+                    key = info.price_key(item_id, target)
+                else
+                    local matches = history.search_keys and history.search_keys(target, 1)
+                    key = matches and matches[1] and matches[1].item_key or nil
+                end
+            end
+            if key then
+                hf.open_item(key, false)
+            else
+                aux.print('Usage: /aux history [item] (Shift-click an item or type its name). Opening Ledger.')
+                hf.open('ledger')
+            end
+        end
     elseif arguments[1] == 'scale' and tonumber(arguments[2]) then
 	    aux.change_window_scale(tonumber(arguments[2]))
 	    aux.print('scale ' .. aux.color.blue(floor(aux.account_data.scale * 100 + .5) .. '%') .. ' (70% to 150%)')
@@ -71,7 +102,35 @@ function SlashCmdList.AUX(command)
             scan.measure_item_list()
         end
     elseif arguments[1] == 'price' then
-        -- auxForever (0.5): /aux price <item link or exact name>
+        -- auxForever (0.5, 0.10.0.2 FB-087): /aux price <item> or /aux price reset <item>
+        local reset_target = strmatch(command, '^%s*price%s+[Rr][Ee][Ss][Ee][Tt]%s+(.-)%s*$')
+        if reset_target ~= nil or strlower(arguments[2] or '') == 'reset' then
+            local target = reset_target or ''
+            local item_id, suffix_id
+            if strfind(target, 'item:', 1, true) then
+                item_id, suffix_id = info.parse_link(target)
+            elseif target ~= '' then
+                item_id, suffix_id = info.split_ending(target), 0
+            end
+            if not item_id then
+                aux.print('Usage: /aux price reset followed by an item link (Shift-click the item) or its exact name.')
+            else
+                local item_info = info.item(item_id)
+                local label = item_info and item_info.link or ('item ' .. item_id)
+                local key = strfind(target, 'item:', 1, true) and info.link_price_key(target) or info.price_key(item_id, target)
+                local had_local, has_comp = history.reset(key)
+                if had_local and has_comp then
+                    aux.print('Cleared local price history for ' .. label .. '. Companion App hourly prices remain active for this item.')
+                elseif had_local then
+                    aux.print('Cleared local price history for ' .. label .. '.')
+                elseif has_comp then
+                    aux.print('No local price history saved for ' .. label .. '. Companion App hourly prices are active for this item.')
+                else
+                    aux.print('No saved price history for ' .. label .. '.')
+                end
+            end
+            return
+        end
         local target = strmatch(command, '^%s*price%s+(.-)%s*$') or ''
         local item_id, suffix_id
         if strfind(target, 'item:', 1, true) then
@@ -162,6 +221,27 @@ function SlashCmdList.AUX(command)
             aux.set_auto_full_scan(not aux.account_data.auto_full_scan)
         end
         aux.print('auto scan ' .. status(aux.account_data.auto_full_scan) .. (aux.account_data.auto_full_scan and ': starts a Full scan when the auction house opens (if ready)' or ''))
+    elseif arguments[1] == 'companion' then
+        local word = strlower(arguments[2] or '')
+        if word == 'on' or word == 'off' then
+            aux.set_companion_prices(word == 'on')
+        else
+            aux.set_companion_prices(aux.account_data.companion_prices == false)
+        end
+        local on = aux.account_data.companion_prices ~= false
+        local st = history.companion_status and history.companion_status()
+        local mm = (not st) and history.companion_mismatch and history.companion_mismatch()
+        local detail = ''
+        if st and on then
+            detail = format(': active (%s/%s, %d items, updated %s)', st.region, st.market, st.count, history.companion_age_text(st.age_seconds))
+        elseif st then
+            detail = ': installed but turned off (using local scans)'
+        elseif mm then
+            detail = format(': installed for %s (%s), missing %s (select it in auxForever Companion)', mm.data_region, mm.available, mm.expected)
+        else
+            detail = ': auxForever_AppData not detected yet'
+        end
+        aux.print('companion prices ' .. status(on) .. detail)
     elseif arguments[1] == 'crafting' and arguments[2] == 'cost' then
         -- 0.9 (FB-061, LLanwrst): show or hide the Professions Materials / profit line
         local word = strlower(arguments[3] or '')
@@ -193,6 +273,33 @@ function SlashCmdList.AUX(command)
 	    tooltip_settings.usually = not tooltip_settings.usually
         aux.refresh_settings()
         aux.print('tooltip percent of usual ' .. status(tooltip_settings.usually))
+    elseif arguments[1] == 'tooltip' and arguments[2] == 'usual' then
+        local word = strlower(arguments[3] or '')
+        if word == 'on' or word == 'off' then
+            tooltip_settings.usual = word == 'on'
+        else
+            tooltip_settings.usual = not tooltip_settings.usual
+        end
+        aux.refresh_settings()
+        aux.print('tooltip usual price ' .. status(tooltip_settings.usual))
+    elseif arguments[1] == 'tooltip' and arguments[2] == 'listed' then
+        local word = strlower(arguments[3] or '')
+        if word == 'on' or word == 'off' then
+            tooltip_settings.listed = word == 'on'
+        else
+            tooltip_settings.listed = not tooltip_settings.listed
+        end
+        aux.refresh_settings()
+        aux.print('tooltip listed ' .. status(tooltip_settings.listed))
+    elseif arguments[1] == 'tooltip' and arguments[2] == 'avg' and arguments[3] == 'buy' then
+        local word = strlower(arguments[4] or '')
+        if word == 'on' or word == 'off' then
+            tooltip_settings.avg_buy = word == 'on'
+        else
+            tooltip_settings.avg_buy = not tooltip_settings.avg_buy
+        end
+        aux.refresh_settings()
+        aux.print('tooltip avg buy ' .. status(tooltip_settings.avg_buy))
     elseif arguments[1] == 'tooltip' and arguments[2] == 'crate' then
 	    tooltip_settings.crate = not tooltip_settings.crate
         aux.refresh_settings()
@@ -244,6 +351,8 @@ function SlashCmdList.AUX(command)
 	    aux.clear_item_cache()
     elseif arguments[1] == 'clear' and arguments[2] == 'inventory' then
         aux.clear_inventory_data()
+    elseif arguments[1] == 'clear' and arguments[2] == 'ledger' then
+        aux.clear_ledger_data()
     elseif arguments[1] == 'opacity' and tonumber(arguments[2]) then
         aux.set_background_opacity(tonumber(arguments[2]) / 100)
         aux.print('background opacity ' .. aux.color.blue(floor(aux.account_data.background_opacity * 100 + .5) .. '%') .. ' (50% to 100%)')
@@ -262,6 +371,7 @@ function SlashCmdList.AUX(command)
 	else
 		aux.print('Usage:')
         aux.print('- settings (open Options > AddOns > auxForever; aliases: config, options)')
+        aux.print('- history [item] (open History pop-out: Ledger and 30-day Price History)')
         aux.print('- scale [' .. aux.color.blue(aux.account_data.scale) .. ']')
 		aux.print('- ignore owner [' .. status(aux.account_data.ignore_owner) .. ']')
         aux.print('- action shortcuts [' .. status(aux.account_data.action_shortcuts) .. ']')
@@ -271,6 +381,7 @@ function SlashCmdList.AUX(command)
         aux.print('- buy quantity [' .. aux.color.blue(aux.account_data.buy_default == 'stack' and 'stack' or '1') .. '] (1 or stack)')
         aux.print('- right click post [' .. status(aux.account_data.right_click_post) .. ']')
         aux.print('- auto scan [' .. status(aux.account_data.auto_full_scan) .. ']')
+        aux.print('- companion [' .. status(aux.account_data.companion_prices ~= false) .. '] (hourly Companion App prices)')
         aux.print('- crafting cost [' .. status(aux.account_data.crafting_cost) .. ']')
         aux.print('- inventory [' .. status(aux.account_data.alt_inventory) .. '] (opt-in cross-character inventory tracking)')
         aux.print('- post duration [' .. aux.color.blue(info.duration_hours(aux.account_data.post_duration) .. 'h') .. ']')
@@ -278,6 +389,9 @@ function SlashCmdList.AUX(command)
         aux.print('- opacity [' .. aux.color.blue(floor(aux.account_data.background_opacity * 100 + .5) .. '%') .. ']')
 		aux.print('- tooltip value [' .. status(tooltip_settings.value) .. ']')
 		aux.print('- tooltip percent [' .. status(tooltip_settings.usually) .. ']')
+		aux.print('- tooltip usual [' .. status(tooltip_settings.usual) .. ']')
+		aux.print('- tooltip listed [' .. status(tooltip_settings.listed) .. ']')
+		aux.print('- tooltip avg buy [' .. status(tooltip_settings.avg_buy) .. ']')
 		aux.print('- tooltip daily [' .. status(tooltip_settings.daily) .. ']')
 		aux.print('- tooltip crate [' .. status(tooltip_settings.crate) .. ']')
 		aux.print('- tooltip inventory [' .. status(tooltip_settings.inventory) .. ']')
@@ -289,10 +403,12 @@ function SlashCmdList.AUX(command)
         aux.print('- tooltip money icons [' .. status(tooltip_settings.money_icons) .. ']')
 		aux.print('- clear item cache')
 		aux.print('- clear inventory')
+		aux.print('- clear ledger')
 		aux.print('- debug [' .. status(aux.account_data.debug_timing) .. '] (search timing log)')
 		aux.print('- debug list (times the item list of the whole auction house)')
 		aux.print('- memory (how much memory aux uses)')
 		aux.print('- price <item> (what aux has recorded for an item)')
+		aux.print('- price reset <item> (clear local price history for one item)')
         aux.print('- clear post')
     end
 end

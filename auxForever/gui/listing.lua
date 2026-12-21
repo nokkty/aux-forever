@@ -141,6 +141,14 @@ local methods = {
 			    row:Hide()
 		    else
 			    row:Show()
+			    local row_h = self.rowHeight or ROW_HEIGHT
+			    if row.headHeight ~= self.headHeight then
+				    local y = -(self.headHeight + HEAD_SPACE + (i - 1) * row_h)
+				    row:ClearAllPoints()
+				    row:SetPoint('TOPLEFT', 0, y)
+				    row:SetPoint('TOPRIGHT', 0, y)
+				    row.headHeight = self.headHeight
+			    end
 			    while #row.cols < #self.colInfo do
 				    self:AddCell(i)
 			    end
@@ -218,7 +226,9 @@ local methods = {
         col.plate = plate
 
 	    local text = plate:CreateFontString()
-	    text:SetAllPoints()
+	    local pad = self.cellPad or 1
+	    text:SetPoint('TOPLEFT', pad, 0)
+	    text:SetPoint('BOTTOMRIGHT', -pad, 0)
 	    text:SetFont(gui.font, 12)
 	    gui.text_color(text, aux.color.header.text)
         col.text = text
@@ -270,6 +280,7 @@ local methods = {
             row:SetPoint('TOPLEFT', 0, -(self.headHeight + HEAD_SPACE + (rowNum - 1) * row_h))
             row:SetPoint('TOPRIGHT', 0, -(self.headHeight + HEAD_SPACE + (rowNum - 1) * row_h))
         end
+        row.headHeight = self.headHeight
         gui.row_stripe(row, rowNum)
         row.highlight = gui.row_selection(row)
         row.hover = gui.row_hover(row)

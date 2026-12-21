@@ -221,13 +221,13 @@ end
 function M.recipe_usual_cost(parts)
     local total, missing, rows = 0, 0, {}
     for _, part in ipairs(parts.reagents) do
-        local usual, age = history.latest(part.item_id .. ':0')
+        local usual, age, age_seconds = history.latest(part.item_id .. ':0')
         local vendor, limited = info.merchant_buy_info(part.item_id)
         local row = {item_id = part.item_id, count = part.count}
         if vendor and not limited and (not usual or vendor <= usual) then
             row.cost, row.source = ceil(vendor) * part.count, 'vendor'
         elseif usual then
-            row.cost, row.source, row.age = ceil(usual) * part.count, 'latest', age
+            row.cost, row.source, row.age, row.age_seconds = ceil(usual) * part.count, 'latest', age, age_seconds
             row.latest = usual
         end
         if row.cost then
@@ -248,10 +248,10 @@ end
 function M.recipe_sale(parts)
     local output = parts.output
     if not output then return end
-    local price, age = history.latest(output.item_id .. ':0')
+    local price, age, age_seconds = history.latest(output.item_id .. ':0')
     if not price then return end
     local gross = ceil(price) * output.count
-    return floor(gross * (1 - AUCTION_CUT)), gross, age
+    return floor(gross * (1 - AUCTION_CUT)), gross, age, age_seconds
 end
 
 -- "Profit" and "7s 6c" in green, or "Loss" and "1s 10c" in red; "at most" / "at least" when a
@@ -316,12 +316,17 @@ function M.recipe_cost_tooltip(tooltip, parts)
         if not row.cost then
             right = aux.color.label.disabled('no price yet')
         else
-            -- 0.9 build 3 (Tyler): put source/age and % in front of costs so all prices line up on the right
-            local source = row.source == 'vendor' and 'vendor' or (history.short_age_text(row.age) or '?')
-            local dim = row.source == 'latest' and row.age and row.age >= history.OLD_DAYS
+            -- 0.9 build 3 (Tyler): put source/age and % in front of costs so all prices line up on the right.
+            -- 0.10.0.1: AH scan ages use granular minutes/hours/days and 5-tier freshness colors; vendor stays gray.
+            local tag
+            if row.source == 'vendor' then
+                tag = aux.color.label.enabled('vendor')
+            else
+                local age_str = history.short_age_text(row.age, row.age_seconds)
+                tag = age_str and history.age_color(row.age, row.age_seconds)(age_str) or aux.color.label.enabled('?')
+            end
             local share = row.source == 'latest' and share_of_usual(row.latest, row.item_id .. ':0') or ''
-            local prefix = (dim and aux.color.label.disabled or aux.color.label.enabled)(source) .. share
-            right = prefix .. '  ' .. money.to_string(row.cost, true)
+            right = tag .. share .. '  ' .. money.to_string(row.cost, true)
         end
         -- white on both sides, like aux's tables: the game's default right color is gold, which
         -- colored every price (Tyler, build 2)
@@ -340,7 +345,7 @@ function M.recipe_cost_tooltip(tooltip, parts)
         local item_info = info.item(output.item_id)
         if not item_info then info.request_item(output.item_id) end
         local name = (item_info and item_info.name or ('item ' .. output.item_id)) .. (output.count > 1 and (' ×' .. output.count) or '')
-        local net, gross, age = recipe_sale(parts)
+        local net, gross, age, age_seconds = recipe_sale(parts)
         local r, g, b = aux.color.label.enabled()
         tooltip:AddLine(' ')
         if not net then
@@ -348,10 +353,10 @@ function M.recipe_cost_tooltip(tooltip, parts)
             tooltip:AddLine('Search for it at the auction house to learn its price.', r, g, b)
             return
         end
-        local dim = age and age >= history.OLD_DAYS
+        local age_str = history.short_age_text(age, age_seconds)
+        local tag = age_str and history.age_color(age, age_seconds)(age_str) or aux.color.label.enabled('?')
         local share = share_of_usual(gross / output.count, output.item_id .. ':0')
-        local prefix = (dim and aux.color.label.disabled or aux.color.label.enabled)(history.short_age_text(age) or '?') .. share
-        tooltip:AddDoubleLine(name, prefix .. '  ' .. money.to_string(gross, true), 1, 1, 1, 1, 1, 1)
+        tooltip:AddDoubleLine(name, tag .. share .. '  ' .. money.to_string(gross, true), 1, 1, 1, 1, 1, 1)
         tooltip:AddDoubleLine('After ' .. AUCTION_CUT * 100 .. '% AH cut', money.to_string(net, true), r, g, b, 1, 1, 1)
         local label, amount = profit_parts(parts, total, missing)
         tooltip:AddDoubleLine(label, amount, 1, 1, 1, 1, 1, 1)

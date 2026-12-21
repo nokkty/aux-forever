@@ -190,3 +190,10 @@ Tyler approved the standard and the hover hint mockup on 2026-10-07 ("Everything
   cannot accidentally confirm when "Confirm before buying" is enabled. Does not collide with
   gamepad override bindings (`gamepad.lua`).
 
+### Built in 0.10.0.1 (2026-12-02)
+
+- Sniper Alt-click shortcut (`FB-083`, `tabs/sniper/core.lua` and `tabs/sniper/frame.lua`): when
+  `/aux action shortcuts` is enabled, Alt-left-click (buy) and Alt-right-click (bid) on the active
+  selected Sniper deal trigger the buy bar, matching Search, Auctions, and Bids. Alt-clicking an
+  unselected deal selects and loads it first without acting on the previous selection.
+

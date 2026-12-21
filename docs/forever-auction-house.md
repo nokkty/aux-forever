@@ -172,7 +172,13 @@ search and buy, which work in game **[Seen]**.
   **[Unknown]**, **E3**. An auction cannot be cancelled while someone's purchase quote is pending
   (`ERR_AUCTION_ITEM_HAS_QUOTE`). **[Code]**
 - **Expiry:** the deposit is lost when an auction expires. **[Outside]** (warcraftforever and
-  AHledger summaries), also Classic's rule. **E4**.
+  AHledger summaries), also Classic's rule. **Settled in game (Tyler, 2026-12-09, Probe H2) [Seen]:**
+  expired auction mails return `nil` from `GetInboxInvoiceInfo`, `0` money, and subjects matching
+  `"Auction expired: <Item Name>"` (with `" (N)"` appended for multi-unit stacks, for example
+  `"Auction expired: Waylaid Crate: Expert Curiosities (4)"`). **E4**.
+- **Chart line drawing (`CreateLine`):** Forever's `Frame:CreateLine()`, `SetStartPoint()`, and
+  `SetThickness()` are all present natively (**[Seen]**, Tyler 2026-12-09, Probe H1:
+  `CreateLine: true true true`).
 
 ## 5. Selling
 
@@ -334,6 +340,12 @@ Other mails **[Code]**: "Auction expired: X" (item back), "Auction canceled: X",
   cancel works **[Seen]** (0.4.1 build 5).
 - `GetOwnedAuctionInfo` gives no `itemLink` for trade goods (Peacebloom, Scroll of Stamina printed
   nil); gear has one (2026-10-17, 0.7.1 build 3) **[Seen]**. aux reads them by item ID.
+- For active auctions, `GetOwnedAuctionInfo().buyoutAmount` is per unit; for sold auctions
+  (`status == Enum.AuctionStatus.Sold`), Blizzard's All Auctions table labels the Bid cell
+  `AUCTION_HOUSE_INCOMING_AMOUNT` (`"Incoming Amount:"`) and renders `buyoutAmount` directly as the
+  total sale payout (`Blizzard_AuctionHouseTableBuilder.lua`, `enUS.lua`) **[Code]**, matching a
+  player report on 204 sold Runecloth (`jebbush`, 2026-12-02, `FB-080`) **[Outside]**. Whether
+  `Incoming Amount:` is already net of the 5% cut + deposit or gross remains **[Unknown]** (`E1`).
 
 ## Experiments (not scheduled)
 

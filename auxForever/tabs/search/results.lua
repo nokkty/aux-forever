@@ -9,13 +9,12 @@ local buy_bar = require 'aux.gui.buy_bar'
 local money = require 'aux.util.money'
 local gui = require 'aux.gui'
 
-StaticPopupDialogs.AUX_SCAN_ALERT = {
+aux.popups.AUX_SCAN_ALERT = {
     text = 'One of your alert queries matched!',
     button1 = 'Ok',
     showAlert = 1,
     timeout = 0,
     hideOnEscape = 1,
-    preferredIndex = STATICPOPUP_NUMDIALOGS,
 }
 
 -- 1234567 as "1,234,567"
@@ -165,6 +164,25 @@ buyout_enabled = false
 
 function aux.event.AUX_LOADED()
     new_search(nil, NORMAL_MODE)
+    aux.event_listener('EXTRA_BROWSE_INFO_RECEIVED', function(item_id)
+        local search = current_search()
+        if not search or not search.records then
+            return
+        end
+        local updated = false
+        for _, record in ipairs(search.records) do
+            if record.is_container and not record.bag_slots and record.item_id == item_id then
+                local slots = info.bag_slots(item_id, record.browse_key or record.item_search_key, record.link)
+                if slots then
+                    record.bag_slots = slots
+                    updated = true
+                end
+            end
+        end
+        if updated then
+            search.table:SetDatabase()
+        end
+    end)
 end
 
 function update_mode(mode)
@@ -1311,7 +1329,7 @@ do
                 aux.place_bid(record.auction_id, record.buyout_price, function()
                     do (on_bought or pass)() end
                     sync_bucket(search, record)
-                end, failure(search, record))
+                end, failure(search, record), {item_key = record.price_key or record.item_key, quantity = record.count or 1})
             end,
             on_bid = function()
                 aux.place_bid(record.auction_id, record.bid_price, function()

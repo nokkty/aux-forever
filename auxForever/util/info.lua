@@ -159,8 +159,61 @@ end
 
 -- auxForever (0.7): equip slots whose item level means nothing to a player (bags, quivers)
 local NO_ITEM_LEVEL = {[''] = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_BAG = true, INVTYPE_QUIVER = true}
+local CONTAINER_SLOTS_EQUIP = {INVTYPE_BAG = true, INVTYPE_QUIVER = true}
+local bag_slots_cache = {}
 
--- Returns name, texture, quality, requirement, usable, link and item level for an item, or nil if
+-- Extract container slot count from tooltip lines (e.g. "16 Slot Bag", "20 Slot Quiver")
+function M.parse_bag_slots(lines)
+    if type(lines) ~= 'table' then return nil end
+    local localized_pat
+    if type(_G.CONTAINER_SLOTS) == 'string' and _G.CONTAINER_SLOTS ~= '' then
+        local escaped = gsub(_G.CONTAINER_SLOTS, '([%(%)%.%%%+%-%*%?%[%]%^%$])', '%%%1')
+        escaped = gsub(escaped, '%%%%d', '(%%d+)')
+        escaped = gsub(escaped, '%%%%s', '.-')
+        if strfind(escaped, '(%d+)', 1, true) then
+            localized_pat = '^' .. escaped .. '$'
+        end
+    end
+    for _, line in ipairs(lines) do
+        if type(line) == 'string' then
+            local n = localized_pat and strmatch(line, localized_pat)
+                or strmatch(line, '^(%d+)%s+[Ss]lot%s+')
+                or strmatch(line, '^Equip:%s*(%d+)%s+[Ss]lot')
+            if n then
+                local v = tonumber(n)
+                if v and v > 0 then
+                    return v
+                end
+            end
+        end
+    end
+end
+
+-- Container slot size for bags/quivers (FB-054, jebbush): prefers Blizzard's GetExtraBrowseInfo,
+-- falling back to tooltip slot text when a link is available.
+function M.bag_slots(item_id, item_key, link)
+    if not item_id then return nil end
+    local cached = bag_slots_cache[item_id]
+    if cached then
+        return cached
+    end
+    if item_key and C_AuctionHouse and C_AuctionHouse.GetExtraBrowseInfo then
+        local ok, extra = pcall(C_AuctionHouse.GetExtraBrowseInfo, item_key)
+        if ok and type(extra) == 'number' and extra > 0 then
+            bag_slots_cache[item_id] = extra
+            return extra
+        end
+    end
+    if link then
+        local n = parse_bag_slots(tooltip('link', link))
+        if n then
+            bag_slots_cache[item_id] = n
+            return n
+        end
+    end
+end
+
+-- Returns name, texture, quality, requirement, usable, link, item level and is_container for an item, or nil if
 -- the client has not cached it yet. The item level is nil for anything that is not gear (0.7,
 -- FB-013: Forever's tooltips do not show it, so the iLvl column is the only place to see it).
 function M.item_basics(item_id, link)
@@ -170,10 +223,11 @@ function M.item_basics(item_id, link)
         if C_PlayerInfo and C_PlayerInfo.CanUseItem then
             usable = C_PlayerInfo.CanUseItem(item_id)
         end
+        local is_container = CONTAINER_SLOTS_EQUIP[slot or ''] == true
         if NO_ITEM_LEVEL[slot or ''] or (item_level or 0) <= 0 then
             item_level = nil
         end
-        return name, texture, quality, requirement or 0, usable, item_link, item_level
+        return name, texture, quality, requirement or 0, usable, item_link, item_level, is_container
     end
 end
 
@@ -194,7 +248,7 @@ end
 local function new_record(item_id, link, count)
     local record = setmetatable({}, record_mt)
     local _, suffix_id, unique_id, enchant_id = parse_link(link or '')
-    local name, texture, quality, requirement, usable, item_link, item_level = item_basics(item_id, link)
+    local name, texture, quality, requirement, usable, item_link, item_level, is_container = item_basics(item_id, link)
     if not name then return end
     learn_item(item_id)
     link = link or item_link
@@ -211,6 +265,10 @@ local function new_record(item_id, link, count)
     record.quality = quality
     record.requirement = requirement
     record.item_level = item_level
+    if is_container then
+        record.is_container = true
+        record.bag_slots = bag_slots(item_id, nil, link)
+    end
     record.usable = usable
     record.count = count
     return record
@@ -255,6 +313,9 @@ function M.item_search_record(result)
     record.auction_count = max(1, result.quantity or 1)
     record.item_search_key = result.itemKey
     record.item_level = key_item_level(result.itemKey, record.item_level)
+    if record.is_container and not record.bag_slots then
+        record.bag_slots = bag_slots(record.item_id, result.itemKey, record.link)
+    end
     record.raw_min_bid, record.raw_bid, record.raw_buyout = result.minBid or 0, result.bidAmount or 0, result.buyoutAmount or 0
     set_prices(record, result.minBid, result.bidAmount, result.buyoutAmount)
     record.high_bidder = result.bidder and result.bidder == player_guid() or nil
@@ -298,7 +359,7 @@ end
 function M.browse_record(result)
     local key = result.itemKey
     local item_id = key.itemID
-    local name, texture, quality, requirement, usable, item_link, item_level = item_basics(item_id)
+    local name, texture, quality, requirement, usable, item_link, item_level, is_container = item_basics(item_id)
     if not name then return end
     learn_item(item_id)
     local key_info = C_AuctionHouse.GetItemKeyInfo(key)
@@ -322,6 +383,10 @@ function M.browse_record(result)
     local key_requirement = C_AuctionHouse.GetItemKeyRequiredLevel and C_AuctionHouse.GetItemKeyRequiredLevel(key)
     record.requirement = type(key_requirement) == 'number' and key_requirement > 0 and key_requirement or requirement
     record.item_level = key_item_level(key, item_level)
+    if is_container then
+        record.is_container = true
+        record.bag_slots = bag_slots(item_id, key, item_link)
+    end
     record.usable = usable
     record.count = 1
     record.auction_count = max(1, result.totalQuantity or 1)
@@ -405,15 +470,18 @@ function M.owned_record(owned)
     end
     record.auction_id = owned.auctionID
     record.item_search_key = owned.itemKey
-    -- like every other modern auction house price, these are per unit
+    local sold = owned.status == Enum.AuctionStatus.Sold
+    -- Forever (FB-080, Blizzard_AuctionHouseTableBuilder.lua [Code]): for active auctions,
+    -- buyoutAmount and bidAmount are per unit; for sold auctions ("Incoming Amount:"), Blizzard
+    -- reports the total sale payout rather than a per-unit price.
     local quantity = max(1, owned.quantity or 1)
-    local buyout = owned.buyoutAmount and owned.buyoutAmount * quantity or 0
-    local bid = owned.bidAmount and owned.bidAmount * quantity or 0
+    local buyout = owned.buyoutAmount and (sold and owned.buyoutAmount or owned.buyoutAmount * quantity) or 0
+    local bid = owned.bidAmount and (sold and owned.bidAmount or owned.bidAmount * quantity) or 0
     set_prices(record, 0, bid, buyout)
     record.start_price = bid > 0 and bid or buyout
     record.high_bidder = owned.bidder
     record.owner = (aux.player_name())
-    record.sale_status = owned.status == Enum.AuctionStatus.Sold and 1 or 0
+    record.sale_status = sold and 1 or 0
     record.duration = owned.timeLeftSeconds and duration_from_seconds(owned.timeLeftSeconds) or duration_from_band(owned.timeLeft)
     signatures(record)
     -- 0.7.1 (FB-015): identical auctions of your own stay apart, each with its own row and cancel

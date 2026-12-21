@@ -11,6 +11,7 @@ end
 -- R-20; it was written in three files). 5% is Outside in docs/forever-auction-house.md (section 4):
 -- guides say so, and it has not been checked against a sale's mail yet (experiment E1).
 M.AUCTION_CUT = .05
+M.popups = {}
 
 local event_frame = CreateFrame'Frame'
 for _, event in pairs{'ADDON_LOADED', 'PLAYER_LOGIN', 'AUCTION_HOUSE_SHOW', 'AUCTION_HOUSE_CLOSED'} do
@@ -69,7 +70,19 @@ end
 -- auxForever (0.5): the second line at login and after /reload. Tooltip prices and recipe costs come
 -- from scans, and a Full scan records every price at once, so it says when the last one was and
 -- asks for one (Tyler, 2026-10-07: players should get the value out of auxForever).
+-- When auxForever Companion App data is installed and enabled, replace the Full scan nag cleanly.
 function M.full_scan_reminder(last, now)
+    local history = require 'aux.core.history'
+    local comp = history and history.companion_status and history.companion_status(now)
+    if comp and comp.enabled then
+        local age = history.companion_age_text(comp.age_seconds)
+        local tail = comp.age_seconds > 86400 and ' Run auxForever Companion or Full scan to refresh.' or ''
+        return format('Companion prices loaded (%s/%s, %d items, updated %s).%s', comp.region, comp.market, comp.count, age, tail)
+    end
+    local mm = (not account_data or account_data.companion_prices ~= false) and history and history.companion_mismatch and history.companion_mismatch()
+    if mm then
+        return format('Companion prices installed for %s (%s), not %s. Pick your Region/Auction House in auxForever Companion.', mm.data_region, mm.available, mm.expected)
+    end
     local scan = color.accent.background('Full scan')
     if not last or last <= 0 then
         return 'Tip: at the auction house, click ' .. scan .. ' (top right of aux). It records every price, so your tooltips and recipe costs are right anywhere in the world.'
@@ -93,6 +106,8 @@ end
 TOOLTIP_DEFAULTS = {
     value = true,
     usually = true,
+    usual = false,
+    listed = false,
     crate = true, -- 0.8.2.1 build 7 (FB-041): the Waylaid Crate lines, now with a switch
     -- 0.9 (FB-058, jebbush; Tyler): full stack by default, hold Shift for 1 item
     stack = true,
@@ -103,6 +118,8 @@ TOOLTIP_DEFAULTS = {
     disenchant_distribution = false,
     -- 0.9.1 (FB-023, Kortan; Tyler 2026-11-22): per-character alt inventory lines, opt-in and off by default
     inventory = false,
+    -- 0.10.1 (FB-069, slobbylimulator6900; Tyler 2026-11-29): opt-in Smart Avg Buy tooltip line
+    avg_buy = false,
     money_icons = false,
 }
 function M.character_settings(saved)
@@ -124,7 +141,7 @@ do
         ['Hardcore RP'] = true,
         ['Hardcore RPPvP'] = true,
     }
-    local HISTORY_MAX_POINTS = 14
+    local HISTORY_MAX_POINTS = 30
 
     local function trim(s)
         return type(s) == 'string' and strmatch(s, '^%s*(.-)%s*$') or ''
@@ -241,15 +258,15 @@ do
 
     local function parse_v3_history(str)
         if type(str) ~= 'string' then return nil end
-        local d, low, mkt, u, pts = strmatch(str, '^([^#]*)#([^#]*)#([^#]*)#([^#]*)#(.*)$')
+        local d, low, mkt, u, pts, seen = strmatch(str, '^([^#]*)#([^#]*)#([^#]*)#([^#]*)#([^#]*)#?(.*)$')
         local day = tonumber(d)
         if not day or day > 1e7 then return nil end
         local points = {}
         for part in string.gmatch(pts, '[^;]+') do
-            local pd, pv, pu = strmatch(part, '^(%d+)@(%d+)@?(%d*)$')
+            local pd, pv, pu = strmatch(part, '^([^@]+)@([^@]+)@?([^@]*)$')
             pd, pv = tonumber(pd), tonumber(pv)
             if pd and pv then
-                points[pd] = {value = pv, units = tonumber(pu) or 0}
+                points[pd] = {value = pv, units = tonumber(pu)}
             end
         end
         return {
@@ -258,6 +275,7 @@ do
             market = tonumber(mkt),
             units = tonumber(u),
             points = points,
+            seen = tonumber(seen),
         }
     end
 
@@ -278,6 +296,12 @@ do
                 head.units = tail.units
             end
         end
+        local merged_seen
+        if head.seen and tail.seen then
+            merged_seen = max(head.seen, tail.seen)
+        else
+            merged_seen = head.seen or tail.seen
+        end
         local merged_pts = {}
         for d, p in pairs(tail.points) do
             merged_pts[d] = p
@@ -285,7 +309,7 @@ do
         if tail.day < head.day then
             local tv = tail.market or tail.low
             if tv and not merged_pts[tail.day] then
-                merged_pts[tail.day] = {value = tv, units = tail.market and (tail.units or 0) or 0}
+                merged_pts[tail.day] = {value = tv, units = tail.market and tail.units or nil}
             end
         end
         for d, p in pairs(head.points) do
@@ -302,13 +326,24 @@ do
         for i = 1, min(#days, HISTORY_MAX_POINTS) do
             local d = days[i]
             local p = merged_pts[d]
-            tinsert(out, format('%d@%d@%d', d, p.value, p.units or 0))
+            -- Use %.0f instead of %d: WoW's Windows Lua 5.1 throws integer overflow on %d above 2^31-1 (~214,748g).
+            tinsert(out, format('%.0f@%.0f@%s', d, p.value, p.units and format('%.0f', p.units) or ''))
         end
-        return format('%d#%s#%s#%s#%s',
+        if merged_seen then
+            return format('%.0f#%s#%s#%s#%s#%.0f',
+                head.day,
+                head.low and format('%.0f', head.low) or '',
+                head.market and format('%.0f', head.market) or '',
+                head.units and format('%.0f', head.units) or '',
+                table.concat(out, ';'),
+                merged_seen
+            )
+        end
+        return format('%.0f#%s#%s#%s#%s',
             head.day,
-            head.low and tostring(head.low) or '',
-            head.market and tostring(head.market) or '',
-            head.units and tostring(head.units) or '',
+            head.low and format('%.0f', head.low) or '',
+            head.market and format('%.0f', head.market) or '',
+            head.units and format('%.0f', head.units) or '',
             table.concat(out, ';')
         )
     end
@@ -562,6 +597,8 @@ function event.AUX_LOADED()
         crafting_cost = true,
         right_click_post = true,
         auto_full_scan = false,
+        -- Companion App integration: auto-uses auxForever_AppData hourly prices when installed
+        companion_prices = true,
         -- 0.9.1 (FB-023, Kortan; Tyler 2026-11-22): opt-in cross-character inventory tracking (starts off)
         alt_inventory = false,
         shopping_count_alts = false,
@@ -575,6 +612,8 @@ function event.AUX_LOADED()
         sniper_ignored = {},
         replicate_time = 0,
         window = {},
+        history_window = {},
+        history_follow = true,
         background_opacity = 1,
         -- auxForever (0.6): the look, 'new' (webster's UI Kit) or 'classic' (the 0.5 look),
         -- chosen in Settings and applied at the next login or /reload
@@ -615,6 +654,7 @@ function event.AUX_LOADED()
             history = {},
             post = {},
             inventory = {chars = {}, account_bank = {}},
+            ledger = {tx = {}, counts = {}, hints = {}, pending_buys = {}, pending_cancels = {}},
         })
         -- Forever: the first test version recorded item prices divided by the number of auctions
         -- in a search row, which made recorded values far too low. Start the price history over.
@@ -672,6 +712,10 @@ function M.clear_inventory_data()
 	print('Saved alt inventory cleared.')
 end
 
+function M.clear_ledger_data()
+	require('aux.core.ledger').clear()
+	print('Ledger history cleared.')
+end
 do
 	local index
 	function M.get_tab() return tab_info[index] end
@@ -705,7 +749,7 @@ do
 
 	-- Forever: bids and buyouts go through C_AuctionHouse.PlaceBid with the auction's ID.
 	-- Must be called from a click handler (hardware event).
-	function M.place_bid(auction_id, amount, on_success, on_failure)
+	function M.place_bid(auction_id, amount, on_success, on_failure, meta)
 		if locked or not auction_id then
             return
         end
@@ -756,7 +800,11 @@ do
 			if result == true then
 				-- 0.9: only real bids belong in bid_auction_ids; gear buyouts end immediately and
 				-- used to push active bids out of the 200-entry list.
-				if not purchased then
+				if purchased then
+					if type(meta) == 'table' and meta.item_key then
+						require('aux.core.ledger').record_ah_buy(meta.item_key, meta.quantity or 1, amount)
+					end
+				else
 					tinsert(character_data.bid_auction_ids, auction_id)
 					while #character_data.bid_auction_ids > 200 do
 						tremove(character_data.bid_auction_ids, 1)
@@ -840,6 +888,56 @@ do
         parking = false
     end
 
+    local switching_to_blizzard = false
+    local hidden_for_blizzard = false
+    local aux_return_button
+
+    function M.is_switching_to_blizzard()
+        return switching_to_blizzard
+    end
+
+    local function return_button_level()
+        local level = max(520, (AuctionHouseFrame:GetFrameLevel() or 1) + 20)
+        for _, key in ipairs{'NineSlice', 'TitleContainer', 'CloseButton'} do
+            local part = AuctionHouseFrame[key]
+            if type(part) == 'table' and part.GetFrameLevel then
+                level = max(level, (part:GetFrameLevel() or 0) + 10)
+            end
+        end
+        return level
+    end
+
+    local function position_return_button(btn)
+        btn:ClearAllPoints()
+        local close = AuctionHouseFrame.CloseButton
+        if type(close) == 'table' then
+            btn:SetPoint('RIGHT', close, 'LEFT', -6, 0)
+        else
+            btn:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -30, -2)
+        end
+        btn:SetFrameLevel(return_button_level())
+    end
+
+    local function ensure_return_button()
+        if aux_return_button or not AuctionHouseFrame then return aux_return_button end
+        local btn = gui.button(AuctionHouseFrame, gui.font_size.small)
+        gui.set_size(btn, 92, 22)
+        position_return_button(btn)
+        gui.themed(function() gui.set_primary(btn); btn:SetText('auxForever') end)
+        btn:SetScript('OnClick', function()
+            set_blizzard_frame_shown(false)
+        end)
+        btn:SetScript('OnEnter', function(self)
+            GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
+            GameTooltip:AddLine('Switch back to auxForever')
+            GameTooltip:Show()
+        end)
+        btn:SetScript('OnLeave', function() GameTooltip:Hide() end)
+        btn:Hide()
+        aux_return_button = btn
+        M.aux_return_button = btn
+        return btn
+    end
     local function restore_blizzard_points()
         if not AuctionHouseFrame then return end
         parking = true
@@ -851,14 +949,8 @@ do
         else
             local _, _, _, x = AuctionHouseFrame:GetPoint(1)
             if is_parked_point(x) then
-                if UpdateUIPanelPositions then
-                    UpdateUIPanelPositions(AuctionHouseFrame)
-                end
-                local _, _, _, nx = AuctionHouseFrame:GetPoint(1)
-                if is_parked_point(nx) then
-                    AuctionHouseFrame:ClearAllPoints()
-                    AuctionHouseFrame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', 16, -116)
-                end
+                AuctionHouseFrame:ClearAllPoints()
+                AuctionHouseFrame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', 16, -116)
             end
         end
         parking = false
@@ -952,12 +1044,40 @@ do
             AuctionHouseFrame:EnableMouse(true)
             -- both windows sit in the same layer, and whichever was shown or clicked last is on top
             AuctionHouseFrame:Raise()
+            local btn = ensure_return_button()
+            if btn then
+                position_return_button(btn)
+                btn:Show()
+            end
+            if frame and frame:IsShown() then
+                hidden_for_blizzard = true
+                switching_to_blizzard = true
+                frame:Hide()
+                switching_to_blizzard = false
+            end
         else
+            if aux_return_button then
+                aux_return_button:Hide()
+            end
             park_blizzard_frame()
             -- the game may have placed a side window to the right of AuctionHouseFrame
             settle_side_panel()
+            if hidden_for_blizzard then
+                hidden_for_blizzard = false
+                if frame and not frame:IsShown() then
+                    frame:Show()
+                end
+            end
         end
         do (update_blizzard_button or pass)() end
+    end
+
+    function M.reset_blizzard_switch()
+        hidden_for_blizzard = false
+        switching_to_blizzard = false
+        if aux_return_button then
+            aux_return_button:Hide()
+        end
     end
 
     -- hooked once, whoever loaded Blizzard's auction house first (another addon may load it
@@ -975,6 +1095,7 @@ do
         AuctionHouseFrame:HookScript('OnHide', function()
             blizzard_visible = false
             saved_points = nil
+            reset_blizzard_switch()
             do (update_blizzard_button or pass)() end
         end)
         if hooksecurefunc and AuctionHouseFrame.SetPoint then
@@ -996,6 +1117,7 @@ function AUCTION_HOUSE_SHOW()
     compat_load_auction_house_ui()
     hook_blizzard_frame()
     hook_panel_layout()
+    reset_blizzard_switch()
     if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
         set_blizzard_frame_shown(false)
     end
@@ -1007,8 +1129,9 @@ function AUCTION_HOUSE_SHOW()
     query_owned_auctions()
     query_bids()
     -- 0.9 (FB-032, Chawitsch): optional automatic Full scan when the auction house opens.
-    -- Quietly skipped if the 15-minute cooldown or another scan is already active.
-    if account_data.auto_full_scan and start_full_scan then
+    -- Quietly skipped if Companion App prices are fresh (<3h), or if the 15-minute cooldown or another scan is active.
+    local history = require 'aux.core.history'
+    if account_data.auto_full_scan and start_full_scan and not (history and history.companion_fresh and history.companion_fresh()) then
         start_full_scan(true)
     end
 end
@@ -1034,6 +1157,7 @@ do
 		tinsert(handlers, f)
 	end
 	function AUCTION_HOUSE_CLOSED()
+		reset_blizzard_switch()
 		for _, handler in pairs(handlers) do
 			handler()
 		end

@@ -234,6 +234,9 @@ end
 
 function M.abort()
     if state then
+        if state.params.get_all and not state.replicate_answered and state.prev_replicate_time ~= nil then
+            aux.account_data.replicate_time = state.prev_replicate_time
+        end
         aux.coro_kill(state.id)
         for id in pairs(state.listener_ids) do
             aux.kill_listener(id)
@@ -848,25 +851,52 @@ end
 
 function replicate()
     local scan_state = state
-    local wait = listen({'REPLICATE_ITEM_LIST_UPDATE'})
     local t_request = GetTime()
     -- 0.8.2: what the Full scan's parts took, for its closing line (FB-027: measure before guessing)
     local result = {full = {}}
     state.result = result
-    C_AuctionHouse.ReplicateItems()
-    aux.account_data.replicate_time = time()
-    -- the seconds waited so far, once a second, so a long wait does not look stuck
+    local prev_replicate_time = aux.account_data.replicate_time or 0
+    state.prev_replicate_time = prev_replicate_time
+    state.replicate_answered = false
+    local answered
     local shown
-    local answered = wait(REPLICATE_WAIT, function(elapsed)
-        local second = floor(elapsed)
-        if second ~= shown then
-            shown = second
-            do (state.params.on_wait or pass)(second) end
+    for attempt = 1, 3 do
+        if not wait_throttle() then
+            check_aborted(scan_state)
+            result.throttled = true
+            aux.account_data.replicate_time = prev_replicate_time
+            result.full.failed = true
+            return
         end
-    end)
+        check_aborted(scan_state)
+        local remaining = REPLICATE_WAIT - (GetTime() - t_request)
+        if remaining <= 0 then
+            break
+        end
+        local wait = listen({'REPLICATE_ITEM_LIST_UPDATE', 'AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED'})
+        C_AuctionHouse.ReplicateItems()
+        aux.account_data.replicate_time = time()
+        local event = wait(remaining, function(elapsed)
+            local second = floor(GetTime() - t_request)
+            if second ~= shown then
+                shown = second
+                do (state.params.on_wait or pass)(second) end
+            end
+        end)
+        check_aborted(scan_state)
+        if event == 'REPLICATE_ITEM_LIST_UPDATE' then
+            answered = true
+            state.replicate_answered = true
+            aux.account_data.replicate_time = time()
+            break
+        elseif event ~= 'AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED' then
+            break
+        end
+    end
     if not answered then
+        aux.account_data.replicate_time = prev_replicate_time
         result.full.failed = true
-        aux.print(format('Full scan: the auction house did not answer within %d minutes, so nothing was recorded. It may be busy, or a Full scan ran recently (a Full scan by another addon counts too). The Full scan button lights up again 15 minutes after this try.', REPLICATE_WAIT / 60))
+        aux.print(format('Full scan: the auction house did not answer within %d minutes, so nothing was recorded. It may be busy, or a Full scan ran recently (a Full scan by another addon counts too). You can try again when ready.', REPLICATE_WAIT / 60))
         return
     end
     result.full.server = GetTime() - t_request

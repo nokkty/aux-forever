@@ -65,7 +65,7 @@ function aux.event.AUCTION_HOUSE_LOADED()
     end
 end
 
-StaticPopupDialogs.AUX_POST_CONFIRM = {
+aux.popups.AUX_POST_CONFIRM = {
     text = '%s',
     button1 = ACCEPT,
     button2 = CANCEL,
@@ -373,6 +373,10 @@ function M.select_item(item_key)
     for _, inventory_record in pairs(aux.filter(aux.copy(inventory_records), function(record) return record.count > 0 end)) do
         if inventory_record.key == item_key then
             update_item(inventory_record)
+            local hf = require 'aux.gui.history_frame'
+            if hf and hf.on_ah_selection then
+                hf.on_ah_selection(item_key)
+            end
             return
         end
     end
@@ -585,6 +589,7 @@ function post_auction()
         mode = mode,
         pending = post,
         item_key = item_key,
+        unit_buyout = post.commodity and post.unit_price or (post.buyout or 0),
         bags_before = bags_before,
         expected_bags = max(0, bags_before - wanted),
         last_bags = bags_before,
@@ -607,6 +612,9 @@ function post_auction()
             set_post_state(nil)
         end
         local posted = max(0, bags_before - bag_count(item_key))
+        if posted > 0 then
+            require('aux.core.ledger').add_sale_hint(name, item_key, current_post.unit_buyout or 0)
+        end
         show_post_message(post_result_text(outcome, wanted, posted, name, error_text))
         update_inventory_records()
         local all_posted = true

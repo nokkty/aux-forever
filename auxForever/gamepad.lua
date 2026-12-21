@@ -70,10 +70,11 @@ do
     end)
 end
 
--- the top bar: tabs, then the Settings, Full scan and Blizzard UI buttons
+-- the top bar: tabs, then the History, Settings, Full scan and Blizzard UI buttons
 local function top_bar()
     local items = {}
     for _, tab in ipairs(tabs._tabs) do tinsert(items, tab) end
+    tinsert(items, history_button)
     tinsert(items, settings_button)
     tinsert(items, scan_button)
     tinsert(items, blizzard_button)
@@ -560,19 +561,19 @@ function top_bar_step(step)
     end
 end
 
--- aux's popups (StaticPopupDialogs.AUX_*): in gamepad mode aux shows them in a dialog of its own
--- inside its window. A Blizzard popup is out of the pad's reach while aux holds the pad buttons, and
--- shown from aux's code it registers with Blizzard's gamepad navigation, which taints it (a blocked
--- popup was shown 259 times when the game froze). The dialog reads the same definition: text,
--- buttons, OnShow, OnAccept, OnCancel, OnHide, an edit box. The focus starts on the second button
--- (Cancel, No) when there is one: posting at a price the server warns about takes a deliberate move.
+-- aux's popups (aux.popups.AUX_*): aux shows every popup in a dialog of its own instead of
+-- touching Blizzard's shared StaticPopup system (eliminates StaticPopup taint on Forever and works
+-- identically with mouse, keyboard, and gamepad). The dialog reads text, buttons, OnShow,
+-- OnAccept, OnCancel, OnHide, and an edit box. In gamepad mode, focus starts on Cancel/No when there
+-- is one so risky confirmations take a deliberate move.
 local function create_dialog()
-    dialog = CreateFrame('Frame', nil, frame, 'BackdropTemplate')
+    dialog = CreateFrame('Frame', nil, UIParent, 'BackdropTemplate')
     gui.set_panel_style(dialog)
-    dialog:SetFrameStrata('DIALOG')
+    dialog:SetFrameStrata('FULLSCREEN_DIALOG')
+    dialog:SetClampedToScreen(true)
     dialog:EnableMouse(true)
     gui.set_size(dialog, 380, 140)
-    dialog:SetPoint('CENTER', frame, 'CENTER', 0, 40)
+    dialog:SetPoint('CENTER', frame:IsShown() and frame or UIParent, 'CENTER', 0, 40)
     dialog:Hide()
     local text = gui.label(dialog, gui.font_size.medium)
     text:SetPoint('TOPLEFT', 18, -18)
@@ -585,6 +586,7 @@ local function create_dialog()
     edit:SetPoint('TOPLEFT', text, 'BOTTOMLEFT', 0, -10)
     edit:SetPoint('TOPRIGHT', text, 'BOTTOMRIGHT', 0, -10)
     edit.enter = function() dialog.button1:Click() end
+    edit.escape = function() if not gamepad_enabled() then dialog:Hide() end end
     dialog.editBox = edit
     for i = 1, 2 do
         local b = gui.button(dialog)
@@ -609,9 +611,9 @@ local function create_dialog()
 end
 
 function M.show_popup(name, text_arg1, text_arg2, data)
-    local def = StaticPopupDialogs[name]
-    if not gamepad_enabled() or not frame:IsShown() or not def then
-        return StaticPopup_Show(name, text_arg1, text_arg2, data)
+    local def = (popups and popups[name]) or (StaticPopupDialogs and StaticPopupDialogs[name])
+    if not def then
+        return nil
     end
     if not dialog then create_dialog() end
     if dialog:IsShown() then
@@ -638,24 +640,29 @@ function M.show_popup(name, text_arg1, text_arg2, data)
         dialog.button1:SetPoint('BOTTOM', 0, 16)
         dialog.button2:Hide()
     end
+    dialog:ClearAllPoints()
+    dialog:SetPoint('CENTER', frame:IsShown() and frame or UIParent, 'CENTER', 0, 40)
     if def.hasEditBox then dialog.editBox:Show() else dialog.editBox:Hide() end
+    if dialog.editBox.SetMaxLetters then dialog.editBox:SetMaxLetters(def.maxLetters or 0) end
     dialog.editBox:SetText('')
     local text_height = dialog.text:GetStringHeight() or 14
     gui.set_size(dialog, 380, 18 + text_height + (def.hasEditBox and 40 or 0) + 16 + 26 + 18)
     dialog:Show()
+    dialog:Raise()
     if def.OnShow then def.OnShow(dialog, data) end
-    -- a popup with a box (renaming a favorite) starts in the box its OnShow puts the cursor in, so A
-    -- and B type and stop typing there instead of pressing Cancel (review H-006, finding 4)
-    set_focus(def.hasEditBox and dialog.editBox or two and dialog.button2 or dialog.button1)
+    if gamepad_enabled() and frame:IsShown() then
+        -- a popup with a box (renaming a favorite) starts in the box its OnShow puts the cursor in, so A
+        -- and B type and stop typing there instead of pressing Cancel (review H-006, finding 4)
+        set_focus(def.hasEditBox and dialog.editBox or two and dialog.button2 or dialog.button1)
+    end
     return dialog
 end
 
 function M.hide_popup(name)
-    if dialog and dialog:IsShown() and dialog.name == name then
+    if dialog and dialog:IsShown() and (not name or dialog.name == name) then
         dialog.cancel_on_hide = false
         dialog:Hide()
     end
-    StaticPopup_Hide(name)
 end
 
 -- Post tab: X toggles "Hide from this list" for the selected item instead of right-clicking
@@ -1002,8 +1009,14 @@ frame:HookScript('OnHide', function()
     update_hints()
 end)
 
--- the Blizzard UI button shows Blizzard's window on top of aux: its own gamepad navigation drives it
--- then, so aux gives the pad buttons back until it is hidden again
+event_listener('AUCTION_HOUSE_CLOSED', function()
+    if dialog and dialog:IsShown() and (dialog.name == 'AUX_POST_CONFIRM' or dialog.name == 'AUX_REMOVE_FAVORITE_CONFIRMATION' or dialog.name == 'AUX_RENAME_FAVORITE' or dialog.name == 'AUX_SCAN_ALERT') then
+        hide_popup(dialog.name)
+    end
+end)
+
+-- the Blizzard UI button hides aux and shows Blizzard's window cleanly: Blizzard's own gamepad
+-- navigation drives it then, and returning brings aux and its pad bindings back
 do
     local set_shown = set_blizzard_frame_shown
     function M.set_blizzard_frame_shown(shown)

@@ -44,12 +44,30 @@ local function status_text(record)
     return aux.color.label.enabled('Not checked')
 end
 
-local function row_total(record)
+function M.row_total(record)
     local total = ceil(record.buyout_price or 0)
     if total <= 0 and (record.unit_buyout_price or 0) > 0 then
         total = ceil(record.unit_buyout_price * max(1, record.count or 1))
     end
+    if total <= 0 and record.sale_status == 1 then
+        local bid = ceil(record.high_bid or 0)
+        if bid <= 0 then
+            bid = ceil(record.bid_price or 0)
+        end
+        total = bid
+    end
     return total
+end
+
+function M.sold_gold(records)
+    local total, count = 0, 0
+    for _, record in ipairs(records or listing.records or empty) do
+        if record.sale_status == 1 then
+            count = count + 1
+            total = total + row_total(record)
+        end
+    end
+    return total, count
 end
 
 M.columns = {
@@ -183,7 +201,7 @@ do
     gui.text_color(detail, aux.color.label.enabled)
     checked_label = detail
 end
--- on the right: Cancel undercut, and which auction it cancels next
+-- on the right: Cancel undercut, total gold in mail from sold auctions, and which auction it cancels next
 do
     local btn = gui.button(frame)
     btn:SetPoint('TOPRIGHT', -5, -8)
@@ -191,6 +209,11 @@ do
     btn:SetWidth(150)
     btn:SetScript('OnClick', function() cancel_next_undercut() end)
     cancel_undercut_button = btn
+    -- 0.10.0.1 (FB-081, jebbush): total gold from sold auctions on line 1 opposite summary_label
+    local mail = gui.label(frame, gui.font_size.medium)
+    mail:SetPoint('TOPRIGHT', btn, 'TOPLEFT', -10, 2)
+    mail:SetJustifyH('RIGHT')
+    M.mail_label = mail
     local label = gui.label(frame, gui.font_size.small)
     label:SetPoint('RIGHT', btn, 'LEFT', -10, 0)
     label:SetJustifyH('RIGHT')
@@ -284,6 +307,20 @@ do
             checked = 'Prices not checked yet'
         end
         set(checked_label, 'checked', checked)
+
+        local mail_total = sold_gold()
+        local has_mail = mail_total > 0
+        local mail_text = has_mail and (aux.color.blue('Gold in mail: ') .. money.to_string(mail_total, true)) or ''
+        set(mail_label, 'mail', mail_text)
+        if last.has_mail ~= has_mail then
+            last.has_mail = has_mail
+            next_label:ClearAllPoints()
+            if has_mail then
+                next_label:SetPoint('TOPRIGHT', mail_label, 'BOTTOMRIGHT', 0, -2)
+            else
+                next_label:SetPoint('RIGHT', cancel_undercut_button, 'LEFT', -10, 0)
+            end
+        end
 
         local next = next_undercut()
         local undercut = counts.undercut or 0

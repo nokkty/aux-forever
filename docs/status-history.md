@@ -9,6 +9,40 @@ logs), "Open after 0.5" (loose ends), "Working in game" and "Open" (what was tes
 0.3 to 0.6 planning notes. The entry of 2026-11-10 below describes the review before its fixes were
 built.
 
+## 0.10 (released 2026-12-01): the status file while it was built
+
+Moved here from `docs/status.md` at the closeout of 0.10 (PR #48 squash-merged at `7f02831`, tag
+`v0.10`, CurseForge Beta file `9962090`; CurseForge front-page banner and policy-compliant copy
+merged in PR #49 `edd8299` and PR #50 `f79ec06`).
+
+Built on `gemini/0.10` (promoted from `gemini/0.9.1` on 2026-11-30 per Tyler to mark the Companion
+App milestone) by Gemini Neon across three builds plus Companion App `v1.0.0`, passing 15/15 live
+in-game and Windows checks with 0 failures, 1,725 automated checks in both looks, 0 unknown names,
+and 450 random-player fuzz sessions with 0 errors:
+- Build 1 (2026-11-30): optional Companion App integration (`AUX_COMPANION_DATA` from
+  `auxForever_AppData`, `Settings > General > Companion App prices`, `/aux companion`, `/aux price`
+  breakdown), Crafting Shopping List 4th Search sub-tab + opt-in Alt Inventory off by default
+  (`FB-023`, `FB-070`), Region-Ruleset SavedVariables & Forever surnames migration (`FB-065`),
+  recipe item tooltip fix (`FB-076`), Blizzard UI full-scale off-screen parking (`FB-073`), Waylaid
+  Crate: Apprentice Curiosities fix (`FB-072`), Auctions `Total` column (`FB-077`), and Post tab
+  partial quantity persistence (`FB-071`).
+- Build 2 (`a54759b`, passed 12/15 on 2026-11-30): fixed live login crash from 32-bit `%d` integer
+  overflow on saved auctions above 214,748g (`merge_history_line` in `aux-addon.lua` switched to
+  `%.0f`) and added a Windows-matching 32-bit `%d` overflow guard (`wow_format`) to `load_test.lua`.
+- Build 3 (`53991fd`, passed 15/15 on 2026-12-01): pre-release hardening pass making
+  `resolve_companion()` strictly O(1) zero-allocation on the hot path, guarding `day_of_time()` and
+  all companion row fields against corrupt timestamps/types, surfacing clear wrong-market notices on
+  login/Settings/`/aux companion`, and auditing every `%d` format specifier in `auxForever/`.
+- Companion App `v1.0.0` (`TylerHampton/aux-forever-companion`, PR #2 `96c8c97`, Release run
+  `46814257859`, 92.5 KB, SHA-256 `ccb4dea0...`): switched default run mode to **System Tray
+  (Hourly)** installing nothing in Windows, moved **Windows Task** to an explicit 3rd opt-in card
+  with confirmation popup and 1-click removal, hardened single-instance tray wake-up, ETag market
+  switching, Win32 `HICON` cleanup, atomic `LuaWriter` retries, publisher commodities safety, and
+  `update-prices.ps1`; published with cryptographic GitHub Build Provenance Attestation
+  (`#75020381`), **0/69 clean VirusTotal report**, SignPath Foundation free Windows signing
+  application submitted 2026-12-01, and unattended hourly `cron-job.org` publisher verified on
+  schedule (`46815970265` at `:17:02`, 2m 10s across all 36 markets).
+
 ## 0.9 (released 2026-11-22): the status file while it was built
 
 Moved here from `docs/status.md` at the release.

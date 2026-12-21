@@ -192,14 +192,15 @@ function M.is_auctionable(item_id, item_info)
     return known
 end
 
--- auxForever (0.5): how fresh the usual price is, after Value: "  today", "  3d", gray, darker when
--- the newest price is a week old or more (0.9 build 3, Tyler Option B: compact age, no "for N")
-function M.age_suffix(age)
-    local text = history.short_age_text(age)
+-- auxForever (0.5, 0.9, 0.10.0.1): how fresh the latest price is, after Value: "<1m", "42m",
+-- "5h", "14d 3h", ">30d", colored by freshness (<3h blue, 3-9h green, 9-24h yellow, 24-48h orange,
+-- >=48h red).
+function M.age_suffix(age, age_seconds)
+    local text = history.short_age_text(age, age_seconds)
     if not text then
         return ''
     end
-    local color = age >= history.OLD_DAYS and aux.color.label.disabled or aux.color.label.enabled
+    local color = history.age_color(age, age_seconds)
     return '  ' .. color(text)
 end
 
@@ -254,20 +255,28 @@ function extend_tooltip(tooltip, link, quantity, data)
             end
         end
     end
+    local function format_count(n)
+        local text = tostring(floor(n + .5))
+        while true do
+            local done
+            text, done = gsub(text, '^(%d+)(%d%d%d)', '%1,%2')
+            if done == 0 then return text end
+        end
+    end
+    local function coins(amount)
+        return settings.money_icons and GetCoinTextureString(amount) or money.to_string2(amount)
+    end
     local auctionable = not item_info or is_auctionable(item_id, item_info)
     -- 0.8: gear is priced per ending, which on Forever only the name tells (info.price_key)
     local item_key = info.link_price_key(link)
     -- auxForever (0.5, build 3): Value is the latest look at the item (what players just saw at the
     -- auction house); the multi-day usual price shows under it only when the two differ a lot
-    local latest, age = history.latest(item_key)
+    local latest, age, age_seconds = history.latest(item_key)
     local value = history.value(item_key)
     if auctionable then
         if settings.value then
-            local function coins(amount)
-                return settings.money_icons and GetCoinTextureString(amount) or money.to_string2(amount)
-            end
             -- 0.8.2 build 4 (FB-035, deep_structure; Tyler, 2026-11-09): the usual price shows as a percent
-            -- on the Value line, "Value: 2s (67%)  seen today", as the Search tab's % Hist. Value column
+            -- on the Value line, "Value: 2s (67%)  42m", as the Search tab's % Hist. Value column
             -- and in its colors, instead of a "usually 3s" line under it. Its switch is "% of usual".
             local share = ''
             if latest and settings.usually ~= false and value and value > 0 then
@@ -275,7 +284,10 @@ function extend_tooltip(tooltip, link, quantity, data)
             end
             -- (0.8.2 build 6, Tyler: "I dont want to put shift instructions in the tooltip": the
             -- "Shift for 20" hint of build 1 is gone; Shift still shows a stack's prices)
-            tooltip:AddLine('Value: ' .. (latest and coins(latest * quantity) .. share .. per .. age_suffix(age) or UNKNOWN), aux.color.tooltip.value())
+            tooltip:AddLine('Value: ' .. (latest and coins(latest * quantity) .. share .. per .. age_suffix(age, age_seconds) or UNKNOWN), aux.color.tooltip.value())
+        end
+        if settings.usual then
+            tooltip:AddLine('Usual: ' .. (value and coins(value * quantity) .. per or UNKNOWN), aux.color.tooltip.value())
         end
         if settings.daily then
             local market_value = history.market_value(item_key)
@@ -287,6 +299,18 @@ function extend_tooltip(tooltip, link, quantity, data)
                 tooltip:AddLine('Today: ' .. (market_value and GetCoinTextureString(market_value * quantity) .. per .. share or UNKNOWN), aux.color.tooltip.value())
             else
                 tooltip:AddLine('Today: ' .. (market_value and money.to_string2(market_value * quantity) .. per .. share or UNKNOWN), aux.color.tooltip.value())
+            end
+        end
+        if settings.listed then
+            local listed = history.latest_units and history.latest_units(item_key)
+            if listed and listed > 0 then
+                tooltip:AddLine('Listed: ' .. format_count(listed), aux.color.tooltip.value())
+            end
+        end
+        if settings.avg_buy then
+            local avg_buy = require('aux.core.ledger').smart_avg_buy(item_key)
+            if avg_buy and avg_buy > 0 then
+                tooltip:AddLine('Your Avg Buy: ' .. coins(avg_buy * quantity) .. per, aux.color.tooltip.value())
             end
         end
     end

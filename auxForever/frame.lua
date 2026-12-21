@@ -115,7 +115,12 @@ do
 	frame:SetClampedToScreen(true)
 --	frame:CreateTitleRegion():SetAllPoints() TODO classic why
 	frame:SetScript('OnShow', function() PlaySound(SOUNDKIT.AUCTION_WINDOW_OPEN) end)
-	frame:SetScript('OnHide', function() PlaySound(SOUNDKIT.AUCTION_WINDOW_CLOSE); C_AuctionHouse.CloseAuctionHouse() end)
+	frame:SetScript('OnHide', function()
+		if not is_switching_to_blizzard() then
+			PlaySound(SOUNDKIT.AUCTION_WINDOW_CLOSE)
+			C_AuctionHouse.CloseAuctionHouse()
+		end
+	end)
 	-- everything under the top bar; each tab's frame fills it
 	frame.body = CreateFrame('Frame', nil, frame)
 	frame.body:SetPoint('TOPLEFT', 0, -TOP_BAR_HEIGHT)
@@ -257,8 +262,8 @@ do
 	end)
 	btn:SetScript('OnEnter', function(self)
 		GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
-		GameTooltip:AddLine(blizzard_frame_shown() and 'Hide the Blizzard auction house' or 'Show the Blizzard auction house')
-		GameTooltip:AddLine('It opens on top of aux. Click aux to bring aux back to the front.', 1, 1, 1, true)
+		GameTooltip:AddLine(blizzard_frame_shown() and 'Switch back to auxForever' or 'Switch to the Blizzard auction house')
+		GameTooltip:AddLine('Hides aux so Blizzard tabs and addons like Upgrade Scout fit cleanly. Click auxForever in the top right to come back.', 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	btn:SetScript('OnLeave', function() GameTooltip:Hide() end)
@@ -280,31 +285,38 @@ do
     local function seconds_until_scan()
         return max(0, account_data.replicate_time + scan.REPLICATE_COOLDOWN - time())
     end
-    -- auxForever: checked twice a second and restyled only when ready changes (it was every frame)
-    local ready, next_check
+    -- auxForever: checked twice a second and restyled only when mode changes (it was every frame)
+    local last_mode, next_check
     btn:SetScript('OnUpdate', function(self)
         if GetTime() < (next_check or 0) then return end
         next_check = GetTime() + .5
-        -- 0.8.2 build 6 (Tyler: "I had to stop sniper for full scan to ungrey"): only another Full
-        -- scan keeps it gray. A search or a Sniper round under way is stopped by it (the Sniper then
-        -- waits for the Full scan, build 1); the button was gray whenever any scan ran.
-        local now_ready = seconds_until_scan() == 0 and not scan.is_full_scan()
-        if now_ready == ready then return end
-        ready = now_ready
-        if ready then
+        local mode = scan.is_full_scan() and 'cancel' or (seconds_until_scan() == 0 and 'ready' or 'cooldown')
+        if mode == last_mode then return end
+        last_mode = mode
+        if mode == 'cancel' then
+            self:SetText('Cancel scan')
+            self:Enable()
+        elseif mode == 'ready' then
+            self:SetText('Full scan')
             self:Enable()
         else
+            self:SetText('Full scan')
             self:Disable()
         end
     end)
     btn:SetScript('OnEnter', function(self)
         GameTooltip:SetOwner(self, 'ANCHOR_TOP')
-        GameTooltip:AddLine('Full scan')
-        local seconds = seconds_until_scan()
-        if seconds > 0 then
-            GameTooltip:AddLine(format('Available again in %d:%02d', floor(seconds / 60), seconds % 60), 1, 1, 1)
+        if scan.is_full_scan() then
+            GameTooltip:AddLine('Cancel Full scan')
+            GameTooltip:AddLine('Click to cancel the waiting Full scan.', 1, 1, 1)
         else
-            GameTooltip:AddLine('Records prices of everything on the auction house.', 1, 1, 1)
+            GameTooltip:AddLine('Full scan')
+            local seconds = seconds_until_scan()
+            if seconds > 0 then
+                GameTooltip:AddLine(format('Available again in %d:%02d', floor(seconds / 60), seconds % 60), 1, 1, 1)
+            else
+                GameTooltip:AddLine('Records prices of everything on the auction house.', 1, 1, 1)
+            end
         end
         GameTooltip:Show()
     end)
@@ -373,7 +385,12 @@ do
         }
     end
     btn:SetScript('OnClick', function()
-        start_full_scan()
+        if scan.is_full_scan() then
+            scan.abort()
+            print('Full scan cancelled.')
+        else
+            start_full_scan()
+        end
     end)
     scan_button = btn
 end
@@ -396,6 +413,31 @@ do
     btn:SetScript('OnLeave', function() GameTooltip:Hide() end)
     settings_button = btn
 
+    do
+        local hbtn = gui.button(frame, gui.font_size.small)
+        hbtn:SetPoint('RIGHT', settings_button, 'LEFT', -4, 0)
+        gui.set_size(hbtn, 60, 26)
+        hbtn:SetText('History')
+        hbtn:SetScript('OnClick', function()
+            require('aux.gui.history_frame').toggle()
+        end)
+        hbtn:SetScript('OnEnter', function(self)
+            GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
+            GameTooltip:AddLine('History')
+            GameTooltip:AddLine('Opens the Ledger and 30-day Price History pop-out window. Opens anywhere with /aux history.', 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        hbtn:SetScript('OnLeave', function() GameTooltip:Hide() end)
+        history_button = hbtn
+        M.history_button = hbtn
+        function M.update_history_button(open)
+            gui.set_default(hbtn)
+            if open then
+                gui.set_selected(hbtn, true)
+            end
+        end
+    end
+
     -- auxForever (0.6): two columns, as in the mockup Tyler approved (2026-10-08): Window, Posting,
     -- Buying and General on the left, tooltip lines on the right.
     -- 0.9 (FB-057, LLanwrst, jebbush): shared builder populates both the AH gear popup and the
@@ -404,8 +446,11 @@ do
         {'value', 'Value', 'Price from your latest scan', 'The market price from your latest look at the item.'},
         -- 0.8.2 (FB-035, suggested by deep_structure): the usual price could only go with Value. Since
         -- build 4 a percent on the Value line (Tyler), so the saved key stays "usually"
-        {'usually', '% of usual', nil, "After Value: Value as a percent of the usual price over the last days, the same number and colors as the Search tab's % of usual column."},
+        {'usually', '% of usual (on Value)', nil, "After Value: Value as a percent of the usual price over the last days, the same number and colors as the Search tab's % of usual column."},
         {'daily', 'Today', "Today's lowest, against the usual", "Today's lowest price, and how it compares with the usual price."},
+        {'usual', 'Usual price', 'Multi-day historical price', 'Shows the multi-day usual (historical) price in gold on its own line. Off by default.'},
+        {'listed', 'AH supply', 'Units currently listed on AH', 'Shows how many units of the item were listed on the auction house in the latest scan or Companion snapshot. Off by default.'},
+        {'avg_buy', 'Your Avg Buy', 'Smart average from Ledger', 'Shows your smart average purchase cost from the History Ledger (newest buys matching your current stock). Off by default.'},
         {'merchant_sell', 'Vendor sell price', nil, 'What a vendor pays you for it.'},
         {'merchant_buy', 'Vendor buy price', nil, 'What a vendor sells it for, once you have seen it at one.'},
         {'disenchant_value', 'Disenchant value', nil, 'What its disenchant materials are worth.'},
@@ -444,6 +489,14 @@ do
     end
     function M.set_auto_full_scan(on)
         account_data.auto_full_scan = on and true or false
+        refresh()
+    end
+    function M.set_companion_prices(on)
+        account_data.companion_prices = on and true or false
+        local history = require 'aux.core.history'
+        if history and history.invalidate_cache then
+            history.invalidate_cache()
+        end
         refresh()
     end
     function M.set_crafting_cost(on)
@@ -620,9 +673,9 @@ do
         gui.set_primary(reload_button)
         reload_button:SetScript('OnClick', function() ReloadUI() end)
 
-        -- left column: Posting, Buying and General. Moves up when no reload is waiting (see refresh).
+        -- left column: Posting, Buying, General and Upgrades. Moves up when no reload is waiting (see refresh).
         local posting = CreateFrame('Frame', nil, parent)
-        gui.set_size(posting, column, 276)
+        gui.set_size(posting, column, 368)
         section(posting, 0, 0, 'POSTING')
         local length_row = row(posting, 0, -16, 30, 'Default duration',
             nil, {'How long new auctions last unless you pick another length on the Post tab.', '/aux post duration'})
@@ -666,10 +719,10 @@ do
             end)
         end
 
-        -- 0.9: General (FB-032 Auto Full scan, FB-061 Professions cost line)
+        -- 0.9: General (FB-032 Auto Full scan, FB-061 Professions cost line, Companion App prices)
         section(posting, 0, -184, 'GENERAL')
         local auto_scan_row = row(posting, 0, -200, 36, 'Auto Full scan', 'When auction house opens',
-            {'Starts a Full scan automatically when you open the auction house, if the 15-minute cooldown is over. Starting your own search or Post scan takes priority.', '/aux auto scan'})
+            {'Starts a Full scan automatically when you open the auction house, if the 15-minute cooldown is over. Automatically skipped when fresh Companion App prices are loaded.', '/aux auto scan'})
         local auto_scan_switch = gui.switch(auto_scan_row)
         auto_scan_switch:SetPoint('RIGHT', 0, 0)
         auto_scan_switch.on_click = function()
@@ -684,43 +737,21 @@ do
             set_crafting_cost(not account_data.crafting_cost)
         end
 
-        -- right column: tooltip lines (per character; ANCHOR_LEFT keeps hover tooltips inside the window)
-        local tooltip_title = section(parent, right_x, top_y, 'TOOLTIP LINES')
-        local character_note = gui.label(parent, gui.font_size.small)
-        character_note:SetPoint('LEFT', tooltip_title, 'RIGHT', 4, 0)
-        character_note:SetText('(this character)')
-        local tooltip_switches = {}
-        local y = top_y - 16
-        for i, line in ipairs(TOOLTIP_LINES) do
-            local key = line[1]
-            local height = line[3] and 36 or 30
-            local r = row(parent, right_x, y, height, line[2], line[3], {line[4], '/aux tooltip'}, 'ANCHOR_LEFT')
-            y = y - height
-            local switch = gui.switch(r)
-            switch:SetPoint('RIGHT', 0, 0)
-            switch.key = key
-            switch.row = r
-            switch.on_click = function()
-                if key == 'inventory' then
-                    set_tooltip_inventory(not character_data.tooltip.inventory)
-                else
-                    character_data.tooltip[key] = not character_data.tooltip[key]
-                    refresh_settings()
-                end
-            end
-            tooltip_switches[i] = switch
+        local companion_row = row(posting, 0, -272, 36, 'Companion App prices', 'Hourly prices when installed',
+            {'Uses hourly prices and 14-day history from auxForever_AppData when installed. Any newer in-game scan still takes priority, and manual Full scan stays available anytime.', '/aux companion'})
+        local companion_switch = gui.switch(companion_row)
+        companion_switch:SetPoint('RIGHT', 0, 0)
+        companion_switch.on_click = function()
+            set_companion_prices(account_data.companion_prices == false)
         end
 
-        -- right column, under the tooltip lines: the Upgrades tab (Ben, 2026-11-17). Its stat
-        -- weights open in a window of their own (tabs/upgrades/weights.lua), which lives inside
-        -- aux's window, so Edit works only while that window is open. The stats of random
-        -- endings read from auctions are kept so they are not read again; Clear makes the next
-        -- search read them anew. Moved here from the left column in the 0.9 merge, where
-        -- Posting, Buying and General fill it.
-        section(parent, right_x, y - 4, 'UPGRADES')
-        local weights_row = row(parent, right_x, y - 20, 36, 'Stat weights', '',
-            {'How much each stat counts for each spec when the Upgrades tab looks for better gear. Kept for this character. Clear: purges the saved stats of "of the Bear" and other endings so they are read anew at the next search. Saved ending stats do not expire automatically.'},
-            'ANCHOR_LEFT')
+        -- left column, under General: the Upgrades tab (Ben, 2026-11-17). Its stat weights open
+        -- in a window of their own (tabs/upgrades/weights.lua), which lives inside aux's window,
+        -- so Edit works only while that window is open. The stats of random endings read from
+        -- auctions are kept so they are not read again; Clear makes the next search read them anew.
+        section(posting, 0, -316, 'UPGRADES')
+        local weights_row = row(posting, 0, -332, 36, 'Stat weights', '',
+            {'How much each stat counts for each spec when the Upgrades tab looks for better gear. Kept for this character. Clear: purges the saved stats of "of the Bear" and other endings so they are read anew at the next search. Saved ending stats do not expire automatically.'})
         local weights_edit = gui.button(weights_row, gui.font_size.small)
         gui.set_size(weights_edit, 56, 24)
         weights_edit:SetPoint('RIGHT', 0, 0)
@@ -737,6 +768,33 @@ do
             require('aux.tabs.upgrades').clear_saved_stats()
             refresh()
         end)
+
+        -- right column: tooltip lines (per character; ANCHOR_LEFT keeps hover tooltips inside the window)
+        local tooltip_title = section(parent, right_x, top_y, 'TOOLTIP LINES')
+        local character_note = gui.label(parent, gui.font_size.small)
+        character_note:SetPoint('LEFT', tooltip_title, 'RIGHT', 4, 0)
+        character_note:SetText('(this character)')
+        local tooltip_switches = {}
+        local y = top_y - 16
+        for i, line in ipairs(TOOLTIP_LINES) do
+            local key = line[1]
+            local height = line[3] and 35 or 30
+            local r = row(parent, right_x, y, height, line[2], line[3], {line[4], '/aux tooltip'}, 'ANCHOR_LEFT')
+            y = y - height
+            local switch = gui.switch(r)
+            switch:SetPoint('RIGHT', 0, 0)
+            switch.key = key
+            switch.row = r
+            switch.on_click = function()
+                if key == 'inventory' then
+                    set_tooltip_inventory(not character_data.tooltip.inventory)
+                else
+                    character_data.tooltip[key] = not character_data.tooltip[key]
+                    refresh_settings()
+                end
+            end
+            tooltip_switches[i] = switch
+        end
 
         local function refresh_one()
             if not (account_data and character_data) then return end
@@ -774,9 +832,9 @@ do
             end
             if pending then reload_button:Show() else reload_button:Hide() end
             if resize_popup then
-                -- 502: the right column's tooltip lines and Upgrades (0.9 merge) set the height;
-                -- the left column ends at 474 while a reload is waiting
-                parent:SetHeight(502)
+                -- 536px fits all Tooltip Lines and left-column Upgrades inside MIN_HEIGHT = 549;
+                -- 558px gives room when the Theme reload row pushes the left column down
+                parent:SetHeight(pending and 558 or 536)
             end
             posting:ClearAllPoints()
             posting:SetPoint('TOPLEFT', left_x, pending and (top_y - 142) or (top_y - 114))
@@ -787,6 +845,20 @@ do
             right_click_switch:SetChecked(account_data.right_click_post and true or false)
             auto_scan_switch:SetChecked(account_data.auto_full_scan and true or false)
             crafting_switch:SetChecked(account_data.crafting_cost ~= false)
+            local comp_on = account_data.companion_prices ~= false
+            companion_switch:SetChecked(comp_on)
+            local history = require 'aux.core.history'
+            local st = history and history.companion_status and history.companion_status()
+            local mm = (not st) and history and history.companion_mismatch and history.companion_mismatch()
+            if st and comp_on then
+                companion_row.hint:SetText(st.region .. '/' .. st.market .. ' (' .. history.companion_age_text(st.age_seconds) .. ')')
+            elseif st then
+                companion_row.hint:SetText('Installed (turned off)')
+            elseif mm then
+                companion_row.hint:SetText('No data for ' .. mm.expected .. ' (check app)')
+            else
+                companion_row.hint:SetText('Not installed (optional app)')
+            end
         end
         tinsert(refresh_views, refresh_one)
 
@@ -802,6 +874,7 @@ do
             right_click_post_switch = right_click_switch,
             auto_full_scan_switch = auto_scan_switch,
             crafting_cost_switch = crafting_switch,
+            companion_prices_switch = companion_switch,
             tooltip_boxes = tooltip_switches,
             weights_edit_button = weights_edit,
             endings_clear_button = endings_clear,
@@ -814,9 +887,8 @@ do
     local popup = CreateFrame('Frame', nil, frame, 'BackdropTemplate')
     gui.set_panel_style(popup)
     popup:SetFrameStrata('DIALOG')
-    -- 446 in 0.9 (474 when Theme reload is waiting); 502 since Upgrades joined the right column,
-    -- still inside MIN_HEIGHT = 549 under the gear
-    gui.set_size(popup, WIDTH, 502)
+    -- 536px fits all Tooltip Lines (including Your Avg Buy) cleanly inside MIN_HEIGHT = 549
+    gui.set_size(popup, WIDTH, 536)
     popup:SetPoint('TOPRIGHT', btn, 'BOTTOMRIGHT', 0, -4)
     popup:EnableMouse(true)
     popup:Hide()
@@ -845,6 +917,7 @@ do
     M.right_click_post_switch = ah_view.right_click_post_switch
     M.auto_full_scan_switch = ah_view.auto_full_scan_switch
     M.crafting_cost_switch = ah_view.crafting_cost_switch
+    M.companion_prices_switch = ah_view.companion_prices_switch
     M.tooltip_boxes = ah_view.tooltip_boxes
     M.weights_edit_button = ah_view.weights_edit_button
     M.endings_clear_button = ah_view.endings_clear_button
@@ -870,7 +943,7 @@ do
 
     -- 2. Blizzard Options > AddOns > auxForever panel (0.9, FB-057, LLanwrst & jebbush)
     -- Accessible anywhere in the world via Escape > Options > AddOns > auxForever or /aux settings.
-    StaticPopupDialogs.AUX_CLEAR_POST_CONFIRM = {
+    popups.AUX_CLEAR_POST_CONFIRM = {
         text = 'Clear all saved Post tab prices for this realm and faction?',
         button1 = ACCEPT,
         button2 = CANCEL,
@@ -880,9 +953,8 @@ do
         timeout = 0,
         whileDead = true,
         hideOnEscape = true,
-        preferredIndex = 3,
     }
-    StaticPopupDialogs.AUX_CLEAR_CACHE_CONFIRM = {
+    popups.AUX_CLEAR_CACHE_CONFIRM = {
         text = 'Clear auxForever\'s saved item cache? Names rebuild automatically as you play.',
         button1 = ACCEPT,
         button2 = CANCEL,
@@ -892,9 +964,8 @@ do
         timeout = 0,
         whileDead = true,
         hideOnEscape = true,
-        preferredIndex = 3,
     }
-    StaticPopupDialogs.AUX_CLEAR_INVENTORY_CONFIRM = {
+    popups.AUX_CLEAR_INVENTORY_CONFIRM = {
         text = 'Clear all saved character bag, bank, and mail counts for this realm and faction?',
         button1 = ACCEPT,
         button2 = CANCEL,
@@ -904,7 +975,17 @@ do
         timeout = 0,
         whileDead = true,
         hideOnEscape = true,
-        preferredIndex = 3,
+    }
+    popups.AUX_CLEAR_LEDGER_CONFIRM = {
+        text = 'Clear all saved History Ledger trades, expired/cancelled counts, and Avg Buy history for this realm and faction?',
+        button1 = ACCEPT,
+        button2 = CANCEL,
+        OnAccept = function()
+            clear_ledger_data()
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
     }
 
     local OPT_WIDTH, OPT_PAD, OPT_COLUMN = 632, 16, 286
@@ -936,7 +1017,7 @@ do
 
     local opt_divider = options_panel:CreateTexture(nil, 'ARTWORK')
     opt_divider:SetWidth(1)
-    opt_divider:SetHeight(454) -- 430 in 0.9; Upgrades under the tooltip lines
+    opt_divider:SetHeight(508)
     opt_divider:SetPoint('TOPLEFT', OPT_WIDTH / 2, -56)
     gui.texture_color(opt_divider, color.window.border)
 
@@ -945,20 +1026,20 @@ do
     local bottom_rule = options_panel:CreateTexture(nil, 'ARTWORK')
     bottom_rule:SetHeight(1)
     bottom_rule:SetWidth(OPT_WIDTH - OPT_PAD * 2)
-    bottom_rule:SetPoint('TOPLEFT', OPT_PAD, -520) -- -496 in 0.9
+    bottom_rule:SetPoint('TOPLEFT', OPT_PAD, -574)
     gui.texture_color(bottom_rule, color.window.border)
 
     local keybind_note = gui.label(options_panel, gui.font_size.small)
-    keybind_note:SetPoint('TOPLEFT', OPT_PAD, -538)
+    keybind_note:SetPoint('TOPLEFT', OPT_PAD, -592)
     keybind_note:SetText('Keybinds: Options > Keybindings > auxForever')
     gui.text_color(keybind_note, color.label.enabled)
 
     local clear_cache_btn = gui.button(options_panel, gui.font_size.small)
     gui.set_size(clear_cache_btn, 108, 24)
-    clear_cache_btn:SetPoint('TOPRIGHT', options_panel, 'TOPLEFT', OPT_WIDTH - OPT_PAD, -530)
+    clear_cache_btn:SetPoint('TOPRIGHT', options_panel, 'TOPLEFT', OPT_WIDTH - OPT_PAD, -584)
     clear_cache_btn:SetText('Clear item cache')
     clear_cache_btn:SetScript('OnClick', function()
-        (show_popup or StaticPopup_Show)('AUX_CLEAR_CACHE_CONFIRM')
+        show_popup('AUX_CLEAR_CACHE_CONFIRM')
     end)
 
     local clear_post_btn = gui.button(options_panel, gui.font_size.small)
@@ -966,7 +1047,7 @@ do
     clear_post_btn:SetPoint('RIGHT', clear_cache_btn, 'LEFT', -6, 0)
     clear_post_btn:SetText('Clear post prices')
     clear_post_btn:SetScript('OnClick', function()
-        (show_popup or StaticPopup_Show)('AUX_CLEAR_POST_CONFIRM')
+        show_popup('AUX_CLEAR_POST_CONFIRM')
     end)
 
     local clear_inventory_btn = gui.button(options_panel, gui.font_size.small)
@@ -974,7 +1055,7 @@ do
     clear_inventory_btn:SetPoint('RIGHT', clear_post_btn, 'LEFT', -6, 0)
     clear_inventory_btn:SetText('Clear inventory')
     clear_inventory_btn:SetScript('OnClick', function()
-        (show_popup or StaticPopup_Show)('AUX_CLEAR_INVENTORY_CONFIRM')
+        show_popup('AUX_CLEAR_INVENTORY_CONFIRM')
     end)
 
     options_panel.OnRefresh = function() refresh() end

@@ -164,14 +164,15 @@ end
 function M.item_level_column()
     return {
         title = 'iLvl',
+        dynamic_slots = true,
         width = .03,
         align = 'CENTER',
         fill = function(cell, record)
-            local item_level = record.item_level or ''
-            cell.text:SetText(record.deal_gone and aux.color.label.disabled(item_level) or item_level)
+            local val = record.item_level or record.bag_slots or ''
+            cell.text:SetText(record.deal_gone and aux.color.label.disabled(val) or val)
         end,
         cmp = function(record_a, record_b, desc)
-            return sort_util.compare(record_a.item_level or 0, record_b.item_level or 0, desc)
+            return sort_util.compare(record_a.item_level or record_a.bag_slots or 0, record_b.item_level or record_b.bag_slots or 0, desc)
         end,
     }
 end
@@ -800,13 +801,28 @@ local methods = {
 
 	    -- auxForever: trade goods cannot be bid on, so the Bid column hides when every row is one
 	    local all_commodities = #records > 0
+	    local has_container, has_ilvl = false, false
 	    for _, record in ipairs(records) do
 	        if not (record.commodity or record.is_commodity) then
 	            all_commodities = false
-	            break
+	        end
+	        if record.is_container or record.bag_slots then
+	            has_container = true
+	        end
+	        if record.item_level ~= nil then
+	            has_ilvl = true
 	        end
 	    end
 	    self.hide_bid = all_commodities
+	    for _, cell in pairs(self.headCells) do
+	        if cell.info and cell.info.dynamic_slots then
+	            local title = (has_container and not has_ilvl) and 'Slots' or 'iLvl'
+	            if cell.current_title ~= title then
+	                cell.current_title = title
+	                cell:SetText(title)
+	            end
+	        end
+	    end
     end,
 
     UpdateRows = function(self)
@@ -968,6 +984,15 @@ local methods = {
 
         if not silent and self.handlers.OnSelectionChanged then
             self.handlers.OnSelectionChanged(self, selectedData or nil)
+        end
+        if selectedData and selectedData.record then
+            local key = selectedData.record.price_key or selectedData.record.item_key
+            if key then
+                local hf = require 'aux.gui.history_frame'
+                if hf and hf.on_ah_selection then
+                    hf.on_ah_selection(key)
+                end
+            end
         end
     end,
 

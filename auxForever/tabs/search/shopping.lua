@@ -443,7 +443,7 @@ local function load_row_into_buy_bar(row, keep_message)
                     shopping_bought[item_id] = (shopping_bought[item_id] or 0) + max(1, record.count or 1)
                     sync_bucket_of(shopping_search, record)
                     after_purchase(item_id)
-                end, purchase_failure_of(shopping_search, record))
+                end, purchase_failure_of(shopping_search, record), {item_key = record.price_key or record.item_key, quantity = record.count or 1})
             end,
             on_bid = function()
                 aux.place_bid(record.auction_id, record.bid_price, function()

@@ -1583,8 +1583,10 @@ return function(env)
     server:install()
     local set_limit = loadstring("select(2, ...) 'aux.tabs.search'; M.TABLE_LIMIT = (select(3, ...))")
     set_limit('auxForever', addon, 4)
-    local popups, said = 0, {}
-    rawset(G, 'StaticPopup_Show', function() popups = popups + 1 end)
+    local popups, blizzard_popups, said = 0, 0, {}
+    local real_show_popup = aux.show_popup
+    rawset(aux, 'show_popup', function(...) popups = popups + 1; return real_show_popup(...) end)
+    rawset(G, 'StaticPopup_Show', function() blizzard_popups = blizzard_popups + 1 end)
     rawset(G.DEFAULT_CHAT_FRAME, 'AddMessage', function(_, text) table.insert(said, plain(tostring(text))) end)
     aux.set_tab(1)
     search.frame:Show()
@@ -1597,7 +1599,7 @@ return function(env)
     local s = search.current_search()
     check('table full: the table holds its limit (' .. #s.records .. ')', #s.records == 4)
     check('table full: what is not shown is counted in units for sale (' .. tostring(s.not_shown) .. ')', s.not_shown == 20)
-    check('table full: no popup to close', popups == 0)
+    check('table full: no popup to close', popups == 0 and blizzard_popups == 0)
     check('table full: the results line says how much is not shown', plain(search.results_summary(s) or ''):find('table full: 20 more not shown', 1, true) ~= nil)
     local told = 0
     for _, line in ipairs(said) do if line:find('The results table is full (4 auctions). 20 more for sale', 1, true) then told = told + 1 end end
@@ -1609,6 +1611,7 @@ return function(env)
     check('table full: and the note is gone', not search.current_search().not_shown
       and not plain(search.results_summary(search.current_search()) or ''):find('table full', 1, true))
     aux.account_data.full_search = was_full
+    rawset(aux, 'show_popup', nil)
     rawset(G, 'StaticPopup_Show', nil)
     rawset(G.DEFAULT_CHAT_FRAME, 'AddMessage', nil)
     search.frame:Hide()
@@ -1703,9 +1706,11 @@ return function(env)
     server:install()
     local alert = {filter_string = 'redraw cloth', prettified = 'redraw cloth', alert = true}
     tinsert(search.favorite_searches, 1, alert)
-    local alerts = 0
-    local real_show = G.StaticPopup_Show
-    G.StaticPopup_Show = function(name, ...) if name == 'AUX_SCAN_ALERT' then alerts = alerts + 1 end; return real_show(name, ...) end
+    local alerts, blizzard_alerts = 0, 0
+    local real_show_popup = aux.show_popup
+    local real_blizzard_show = G.StaticPopup_Show
+    rawset(aux, 'show_popup', function(name, ...) if name == 'AUX_SCAN_ALERT' then alerts = alerts + 1 end; return real_show_popup(name, ...) end)
+    G.StaticPopup_Show = function(name, ...) if name == 'AUX_SCAN_ALERT' then blizzard_alerts = blizzard_alerts + 1 end; return real_blizzard_show(name, ...) end
     aux.set_tab(1)
     search.frame:Show()
     search.update_mode(search.NORMAL_MODE)
@@ -1721,9 +1726,11 @@ return function(env)
     local shown = 0
     for _, row in ipairs(s.table.rowInfo) do shown = shown + #row.children end
     check('R-12: and holds every row at the end', shown == 12)
-    check('R-20: an alert favorite brings up its popup once per search', alerts == 1)
+    check('R-20: an alert favorite brings up its popup once per search', alerts == 1 and blizzard_alerts == 0)
     rawset(s.table, 'SetDatabase', nil)
-    G.StaticPopup_Show = real_show
+    rawset(aux, 'show_popup', nil)
+    G.StaticPopup_Show = real_blizzard_show
+    aux.hide_popup('AUX_SCAN_ALERT')
     for i = #search.favorite_searches, 1, -1 do if search.favorite_searches[i] == alert then table.remove(search.favorite_searches, i) end end
     search.set_full_search(was_full)
     search.frame:Hide()

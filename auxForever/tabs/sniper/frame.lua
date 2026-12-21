@@ -8,6 +8,7 @@ local gui = require 'aux.gui'
 local auction_listing = require 'aux.gui.auction_listing'
 local buy_bar = require 'aux.gui.buy_bar'
 local search_tab = require 'aux.tabs.search'
+local history = require 'aux.core.history'
 
 -- auxForever: the Sniper tab, from the approved mockup: Start / Stop and the round status on the
 -- left, the deal rule on the right, the deals in a table with the buy bar under it.
@@ -184,8 +185,14 @@ listing.one_row_each = true
 listing.keep_selection_only = true
 listing:SetSort(-1)
 listing:Reset()
+listing.alt_hint = 'Alt-click: buy' .. gui.HINT_SEPARATOR .. 'Alt-right-click: bid'
 listing:SetHandler('OnClick', function(row, button)
-    if button == 'LeftButton' then
+    if IsAltKeyDown() and aux.account_data.action_shortcuts then
+        local selection = listing:GetSelection()
+        if selection and selection.record == row.record then
+            alt_click_deal(row.record, button)
+        end
+    elseif button == 'LeftButton' then
         click_deal(row.record)
     elseif button == 'RightButton' then
         local item_id = row.record.item_id
@@ -690,9 +697,16 @@ function M.update_deals()
     if #shown > 0 then
         empty_label:SetText('')
     elseif running then
+        if not history_days_known and refresh_history_days then
+            refresh_history_days()
+        end
         local scope, q = get_scope(), get_quality()
         local watching = (scope.kind == 'all' and q <= 1) and 'the auction house (gray items skipped)' or watch_summary(scope, q)
-        empty_label:SetText('No deals yet. Watching ' .. watching .. '.\nUsual-price deals need ' .. MIN_DAYS .. ' days of Full scans.')
+        if (history_days or 0) < MIN_DAYS then
+            empty_label:SetText('No deals yet. Watching ' .. watching .. '.\nUsual-price deals need ' .. MIN_DAYS .. ' days of Full scans.')
+        else
+            empty_label:SetText('No deals yet. Watching ' .. watching .. '.\nTry raising the % cutoff or lowering Min profit if nothing appears.')
+        end
     else
         empty_label:SetText('Press Start to watch ' .. watch_summary() .. ' for deals.')
     end
@@ -721,7 +735,7 @@ do
             status_label:SetText(text)
         end
         -- the price history notice; redrawn, and its button shown or hidden, only when it changes
-        local notice, kind = history_notice(time(), aux.account_data.replicate_time, history_days, history_days_known)
+        local notice, kind = history_notice(time(), aux.account_data.replicate_time, history_days, history_days_known, history.companion_status and history.companion_status() or nil)
         if notice ~= last_notice then
             last_notice = notice
             notice_label:SetText(notice and (kind == 'stale' and aux.color.orange(notice) or aux.color.label.enabled(notice)) or '')

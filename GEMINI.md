@@ -31,16 +31,15 @@ The shared guide for every AI agent on this project is AGENTS.md, loaded here:
   which Tyler can download (bookmark the GitHub Actions run with a `.url.json` artifact). Always say
   whether `/reload` is enough or a full game restart is needed (any new file).
 - **Testing with Tyler:** put the steps under "Current build" in `TESTING.md` (rules in `AGENTS.md`,
-  "Tests", and at the bottom of `TESTING.md`), and also create an interactive side-pane HTML test
-  checklist artifact (Pass/Fail/Skip toggles, one-click Copy buttons for queries/`/run` commands,
-  per-step Ctrl+V screenshot pasting, and Copy results text + Copy/Download stitched screenshots
-  sheet buttons; Tyler, 2026-11-21: "testing against a block of text is not as neat"). When
-  stitching 3 or more screenshots, lay them out in a **2-column grid** (not one tall vertical strip,
-  which chat downscales to 1024px high and compresses to unreadable ~300px widths). For short `/run`
-  diagnostic output, ask Tyler to paste the text into the step's note rather than reading blurry
-  screenshots, and never mark a Forever fact `Seen` if text is not crisp. Tyler pastes the copied
-  summary and stitched PNG back in chat; write his answers under the build as "Results". Claude's
-  claude.ai test page is retired; its history is in `docs/test-results/test-page-results.md`.
+  "Tests", and at the bottom of `TESTING.md`). To collect results (Tyler, 2026-11-30: wanted a
+  built-in form like Claude Code's because the HTML checklist Copy button failed in the iframe
+  sandbox), use the built-in **`ask_question` interactive form** in clean ~5-step batches (`Pass`,
+  `Fail`, `Not tested yet` + built-in write-in box for notes or `/run` output), putting any copyable
+  `/run` commands or search queries in code blocks right above the form. Never bookmark a remote VM
+  `localhost` server for Tyler to open (URL bookmarks open in his local browser). For screenshots,
+  let Tyler drop them in chat between form batches; never mark a Forever fact `Seen` if text is not
+  crisp. Write his answers under the build as "Results" in `TESTING.md`. Claude's claude.ai test
+  page is retired; its history is in `docs/test-results/test-page-results.md`.
 - Before starting: `git fetch origin '+refs/heads/*:refs/remotes/origin/*'` and `git pull` on the
   active branch (named in `docs/handoff.md`).
 - **"Check the handoff"** from Tyler means: pull the active branch named in `docs/handoff.md`, do
