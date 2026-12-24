@@ -767,7 +767,7 @@ try('undercut mode', function()
   -- Tyler (2026-10-17, FB-018): once a player picks Undercut it stays for every post until the
   -- auction house closes, through other tabs and other items
   post.set_undercut_mode(true)
-  aux.set_tab(1); aux.set_tab(4); aux.set_tab(5); aux.set_tab(4)
+  aux.set_tab(1); aux.set_tab(5); aux.set_tab(6); aux.set_tab(5)
   check('undercut mode stays on through other tabs until the auction house closes', aux.account_data.post_undercut == true)
   fire('AUCTION_HOUSE_SHOW')
 
@@ -1060,7 +1060,7 @@ try('post auto price', function()
   check('loading the item again starts at the lowest again', post.get_unit_buyout_price() == 240)
 
   -- the status bar is gold once the listings are in, and back to normal on leaving the tab
-  aux.set_tab(4) -- Search, Sniper, Upgrades, Post
+  aux.set_tab(5) -- Search, Sniper, Upgrades, Crafting, Post
   post.update_item(item)
   check('post: gold once the listings are in', aux.status_bar.done == true)
   local plain = function(t) return ((t or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')) end
@@ -1070,7 +1070,7 @@ try('post auto price', function()
   C_AuctionHouse.CalculateCommodityDeposit = stub_deposit
   check('deposit shown as money going out', plain(post.deposit.__text):find('^%-') ~= nil and plain(post.deposit_label.__text):find('^Deposit') ~= nil)
   check('you get shown in green', post.net_summary.__text:upper():find(pick('4DCC66', '6FD39A'), 1, true) ~= nil)
-  aux.set_tab(5)
+  aux.set_tab(6)
   check('post: leaving the tab ends gold', aux.status_bar.done == false)
   post.selected_item = nil
   rawset(scan_exports, 'start', real_start)
@@ -2424,7 +2424,7 @@ try('auctions tab: undercut check', function()
   local real_sold = Enum.AuctionStatus
   rawset(Enum, 'AuctionStatus', {Active = 0, Sold = 1})
 
-  aux.set_tab(5) -- Search, Sniper, Upgrades, Post, Auctions
+  aux.set_tab(6) -- Search, Sniper, Upgrades, Crafting, Post, Auctions
   check('auctions: fourth tab', auctions.frame.__shown)
   run(60)
   local by_id = {}
@@ -2451,12 +2451,12 @@ try('auctions tab: undercut check', function()
   check('auctions: tied and lowest auctions are left alone', #cancels == 1)
 
   -- opening the tab again soon does not read the prices again
-  aux.set_tab(1); aux.set_tab(5)
+  aux.set_tab(1); aux.set_tab(6)
   run(20)
   check('auctions: no new check within two minutes', searches == 3)
   -- an auction posted since then is checked when the tab opens, without waiting two minutes
   tinsert(owned, {auctionID = 9005, itemKey = {itemID = 104, itemSuffix = 0, itemLevel = 0}, itemLink = link(104, 'Native Robe'), status = 0, quantity = 1, timeLeft = 3, buyoutAmount = 3500})
-  aux.set_tab(1); aux.set_tab(5)
+  aux.set_tab(1); aux.set_tab(6)
   run(40)
   check('auctions: a newly posted auction is checked at once', searches == 7)
   aux.set_tab(1)
@@ -2490,7 +2490,7 @@ try('auctions tab: every auction on its own row, cancels the auction house confi
   local real_status = Enum.AuctionStatus
   rawset(Enum, 'AuctionStatus', {Active = 0, Sold = 1})
 
-  aux.set_tab(5)
+  aux.set_tab(6)
   run(60)
   local listing = auctions.listing
   check('auctions: five auctions, five rows', #listing.records == 5 and listing.rowInfo.numDisplayRows == 5)
@@ -3723,7 +3723,7 @@ try('clicks 0.5', function()
   local button = 'RightButton'
   set(G, 'GetMouseButtonClicked', function() return button end)
   local used
-  aux.set_tab(4) -- Post
+  aux.set_tab(5) -- Post
   local post_tab = aux.get_tab()
   local real_post_use = post_tab.USE_ITEM
   post_tab.USE_ITEM = function(id, suffix) used = id .. ':' .. suffix end
@@ -3738,7 +3738,7 @@ try('clicks 0.5', function()
   -- on the Auctions tab a right-click searches it when right_click_post is off
   local prev_rcp = aux.account_data.right_click_post
   aux.account_data.right_click_post = false
-  aux.set_tab(5) -- Auctions
+  aux.set_tab(6) -- Auctions
   executed = 0
   shortcut.on_post_item(location)
   check('FB-002: right-click a bag item on another tab searches it', aux.get_tab().name == 'Search' and executed == 1)
@@ -3772,7 +3772,7 @@ try('clicks 0.5', function()
   post.buyout_listing.handlers.OnClick(post.buyout_listing, data, nil, 'LeftButton')
   check('clicks: clicking the chosen price again lets go of it', post.get_buyout_selection() == nil)
   post.buyout_listing.handlers.OnClick(post.buyout_listing, data, nil, 'LeftButton')
-  aux.set_tab(4) -- Post
+  aux.set_tab(5) -- Post
   executed = 0
   post.buyout_listing.handlers.OnClick(post.buyout_listing, data, nil, 'RightButton')
   check('clicks: right-click a price row searches the item', aux.get_tab().name == 'Search' and search.search_box:GetText() == 'linen cloth/exact')
@@ -3887,7 +3887,7 @@ try('0.5 build 1 fixes', function()
 
   -- right-click a Post price row raised "attempt to index global 'selected_item'": leaving the Post
   -- tab clears it before the name was read
-  aux.set_tab(4)
+  aux.set_tab(5)
   post.selected_item = {key = '7101:0', item_id = 7101, name = 'Linen Cloth', quality = 1, count = 20, max_stack = 20, commodity = true}
   local ok, err = pcall(post.buyout_listing.handlers.OnClick, post.buyout_listing, {record = {unit_price = 12, count = 5}}, nil, 'RightButton')
   check('build 1: right-click a Post price row works from the Post tab', ok and aux.get_tab().name == 'Search' and search.search_box:GetText() == 'linen cloth/exact')
@@ -4003,7 +4003,7 @@ try('0.5 build 3 results', function()
   local link = '|cffffffff|Hitem:7101::::::0:0|h[Linen Cloth]|h|r'
   set(C_Item, 'GetItemLink', function() return link end)
   set(G, 'GetItemInfo', function(x) local id = tonumber(tostring(x):match('item:(%d+)') or x); if id == 7101 then return 'Linen Cloth', link, 1, 5, 1, 'Trade Goods', 'Cloth', 20, '', 1, 10 end end)
-  aux.set_tab(4)
+  aux.set_tab(5)
   shortcut.on_post_item({IsValid = function() return true end})
   check('build 3: the right-clicked item is taken back from Blizzard\'s Sell tab (unlocked)', cleared == 1)
 
@@ -4526,7 +4526,7 @@ try('gamepad: the D-pad, A, B, LB and RB move around aux', function()
   check('gamepad nav: X on a text box clears it, as a right-click does', box:GetText() == '')
 
   -- X on the Post tab ticks "Hide from this list" instead of right-clicking
-  aux_env.set_tab(4)
+  aux_env.set_tab(5)
   local hide_cb = require('aux.tabs.post').hide_checkbox
   local hide_clicks, hide_checked, hide_visible = 0, false, true
   rawset(hide_cb, 'Click', function(_, button) if button == 'LeftButton' then hide_clicks = hide_clicks + 1; hide_checked = not hide_checked end end)
@@ -4555,12 +4555,13 @@ try('gamepad: the D-pad, A, B, LB and RB move around aux', function()
   rawset(hide_cb, 'Click', nil); rawset(hide_cb, 'IsVisible', nil); rawset(hide_cb, 'IsEnabled', nil); rawset(hide_cb, 'GetChecked', nil)
   aux_env.set_tab(1)
 
-  -- Y: the tab's main action (Search 1: Buy, Sniper 2: Start, Upgrades 3: Search, Post 4: Post)
+  -- Y: the tab's main action (Search 1: Buy, Sniper 2: Start, Upgrades 3: Search, Crafting 4: Scan, Post 5: Post)
   local pressed = {}
   local quick = {
     require('aux.gui.buy_bar').primary_button,
     require('aux.tabs.sniper').run_button,
     require('aux.tabs.upgrades').search_button,
+    require('aux.tabs.crafting').scan_button,
     require('aux.tabs.post').post_button,
     require('aux.tabs.auctions').cancel_button,
     require('aux.tabs.bids').buyout_button,
@@ -4571,23 +4572,23 @@ try('gamepad: the D-pad, A, B, LB and RB move around aux', function()
     -- lit, as when there is something to buy, post or cancel (a stub button now knows when it is faded)
     rawset(b, 'IsEnabled', function() return true end)
   end
-  for i = 1, 6 do
+  for i = 1, 7 do
     aux_env.set_tab(i)
     pad('Y')
   end
-  check('gamepad nav: Y buys on Search, starts the Sniper, posts on Post', pressed[1] == 1 and pressed[2] == 1 and pressed[4] == 1)
-  check('gamepad nav: Y searches on Upgrades', pressed[3] == 1)
-  check('gamepad nav: Y cancels on Auctions and buys out on Bids', pressed[5] == 1 and pressed[6] == 1)
-  aux_env.set_tab(4)
-  rawset(quick[4], 'IsVisible', function() return false end)
+  check('gamepad nav: Y buys on Search, starts the Sniper, posts on Post', pressed[1] == 1 and pressed[2] == 1 and pressed[5] == 1)
+  check('gamepad nav: Y searches on Upgrades and scans on Crafting', pressed[3] == 1 and pressed[4] == 1)
+  check('gamepad nav: Y cancels on Auctions and buys out on Bids', pressed[6] == 1 and pressed[7] == 1)
+  aux_env.set_tab(5)
+  rawset(quick[5], 'IsVisible', function() return false end)
   pad('Y')
-  check('gamepad nav: Y does nothing when the action is not shown (no item picked)', pressed[4] == 1)
-  rawset(quick[4], 'IsVisible', function() return true end)
+  check('gamepad nav: Y does nothing when the action is not shown (no item picked)', pressed[5] == 1)
+  rawset(quick[5], 'IsVisible', function() return true end)
   local cover = CreateFrame('Frame', nil, layout)
   cover:SetFrameStrata('DIALOG')
   place(CreateFrame('Button', nil, cover), 2000, 300)
   pad('Y')
-  check('gamepad nav: Y does nothing while a popup is open', pressed[4] == 1)
+  check('gamepad nav: Y does nothing while a popup is open', pressed[5] == 1)
   cover:Hide()
   for _, b in ipairs(quick) do rawset(b, 'Click', nil); rawset(b, 'IsVisible', nil); rawset(b, 'IsEnabled', nil) end
   aux_env.set_tab(1)
@@ -4863,7 +4864,7 @@ try('gamepad: button hints', function()
     return f
   end
   local aux_frame = aux_env.frame
-  aux_env.set_tab(5)
+  aux_env.set_tab(6)
   aux_frame:Hide(); aux_frame:Show()
   local hints = aux_env.gamepad_hints()
   local function label(key) local item = hints.items[key] return item.label.__shown and item.label:GetText() or nil end
@@ -4897,7 +4898,7 @@ try('gamepad: button hints', function()
   gui.dropdown_menu:Hide(); rawset(dropdown, 'HasFocus', nil)
 
   -- Post tab hints: X says Hide / Unhide when Hide from this list is available, Clear on an EditBox
-  aux_env.set_tab(4)
+  aux_env.set_tab(5)
   local post_hide = require('aux.tabs.post').hide_checkbox
   local post_hide_visible, post_hide_checked = true, false
   rawset(post_hide, 'IsVisible', function() return post_hide_visible end)
@@ -4913,7 +4914,7 @@ try('gamepad: button hints', function()
   aux_env.gamepad_set_focus(box); aux_env.update_hints()
   check('hints: on a Post text box, X still says Clear', label('X') == 'Clear')
   rawset(post_hide, 'IsVisible', nil); rawset(post_hide, 'IsEnabled', nil); rawset(post_hide, 'GetChecked', nil)
-  aux_env.set_tab(5)
+  aux_env.set_tab(6)
   aux_env.gamepad_set_focus(b1); aux_env.update_hints()
 
   -- Y: named for the tab's action (Auctions: Cancel), only while its button can be pressed
@@ -6104,7 +6105,7 @@ try('0.8.2: nothing stops a Full scan by itself', function()
   sniper.stop()
 
   -- the Auctions tab opens and would check prices
-  a.set_tab(5)
+  a.set_tab(6)
   for _ = 1, 100 do tick() end
   check('fb037: the Auctions tab\'s price check waits too', scan.is_full_scan() and auctions.checking == nil)
 
@@ -6709,7 +6710,7 @@ try('upgrades tab: search, score and list upgrades', function()
   local filter_util = require 'aux.util.filter'
   local scan_exports = require 'aux.core.scan'
 
-  check('upgrades tab: tab 3, between Sniper and Post', aux_env.tab_info[2].name == 'Sniper' and aux_env.tab_info[3].name == 'Upgrades' and aux_env.tab_info[4].name == 'Post' and #aux_env.tab_info == 6)
+  check('upgrades tab: tab 3, between Sniper and Crafting', aux_env.tab_info[2].name == 'Sniper' and aux_env.tab_info[3].name == 'Upgrades' and aux_env.tab_info[4].name == 'Crafting' and aux_env.tab_info[5].name == 'Post' and #aux_env.tab_info == 7)
 
   -- every slot's search text is valid in aux's search language, with a category, "usable", and the 25% level floor
   local bad = {}
@@ -8399,7 +8400,7 @@ try('0.9 build 2: FB-062 right-click bag item to Post (and tab_index_by_name)', 
   local shortcut = loadstring("select(2, ...) 'aux.core.shortcut'; return _M")('auxForever', addon)
   local post = loadstring("select(2, ...) 'aux.tabs.post'; return _M")('auxForever', addon)
   local search = loadstring("select(2, ...) 'aux.tabs.search'; return _M")('auxForever', addon)
-  check('FB-062: tab_index_by_name finds Post and Search', a.tab_index_by_name('Search') == 1 and a.tab_index_by_name('Post') == 4)
+  check('FB-062: tab_index_by_name finds Post and Search', a.tab_index_by_name('Search') == 1 and a.tab_index_by_name('Crafting') == 4 and a.tab_index_by_name('Post') == 5)
   local was_shown = a.frame.__shown
   a.frame.__shown = true
   local real_btn = G.GetMouseButtonClicked
@@ -11233,6 +11234,327 @@ try('0.10.1 History pop-out, Ledger, 30-day series, and Your Avg Buy tooltip', f
   a.faction_data.history['991003:of the wolf'] = nil
   hist.invalidate_cache()
   for i = #saved, 1, -1 do rawset(saved[i][1], saved[i][2], saved[i][3]) end
+end)
+
+try('crafting disenchant outcomes and profit', function()
+  local aux = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local search = loadstring("select(2, ...) 'aux.tabs.search'; return _M")('auxForever', addon)
+  local h = loadstring("select(2, ...) 'aux.core.history'; return _M")('auxForever', addon)
+  local today = h.today()
+  local function plain(t) return ((t or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')) end
+
+  local orig_get_item_info = rawget(G, 'GetItemInfo')
+  local mock_items = {
+    -- Uncommon ilvl 30 armor (disenchants to 75% 11083 1-2, 20% 11082 1-2, 5% 11084 1-1)
+    [88100] = {'Green Iron Bracers', '|cff1eff00|Hitem:88100|h[Green Iron Bracers]|h|r', 2, 30, 25, 'Armor', 'Mail', 1, 'INVTYPE_WRIST', 0, 500},
+    -- Common consumable (not disenchantable)
+    [88101] = {'Healing Potion', '|cffffffff|Hitem:88101|h[Healing Potion]|h|r', 1, 20, 12, 'Consumable', 'Potion', 5, '', 0, 100},
+    -- Reagent
+    [88102] = {'Iron Bar', '|cffffffff|Hitem:88102|h[Iron Bar]|h|r', 1, 25, 1, 'Trade Goods', 'Metal & Stone', 20, '', 0, 200},
+    -- Disenchant mats for ilvl 26-30 uncommon
+    [11083] = {'Soul Dust', '|cffffffff|Hitem:11083|h[Soul Dust]|h|r', 1, 25, 1, 'Trade Goods', 'Enchanting', 20, '', 0, 0},
+    [11082] = {'Greater Astral Essence', '|cff1eff00|Hitem:11082|h[Greater Astral Essence]|h|r', 2, 25, 1, 'Trade Goods', 'Enchanting', 10, '', 0, 0},
+    [11084] = {'Large Glimmering Shard', '|cff0070dd|Hitem:11084|h[Large Glimmering Shard]|h|r', 3, 25, 1, 'Trade Goods', 'Enchanting', 20, '', 0, 0},
+  }
+  rawset(G, 'GetItemInfo', function(arg1)
+    local id = tonumber(tostring(arg1):match('item:(%d+)') or arg1)
+    local m = id and mock_items[id]
+    if m then return unpack(m) end
+    if orig_get_item_info then return orig_get_item_info(arg1) end
+  end)
+
+  -- Reagent cost: 3 x 10s = 30s (3000c)
+  h.write_record('88102:0', {day = today, points = {{day = today - 1, value = 1000}}})
+  -- Soul Dust: 20s each -> 1-2 = 19s..38s net (Loss 11s to Profit 8s)
+  h.write_record('11083:0', {day = today, points = {{day = today - 1, value = 2000}}})
+  -- Greater Astral Essence: 50s each -> 1-2 = 47s 50c..95s net (Profit 17s 50c - 65s)
+  h.write_record('11082:0', {day = today, points = {{day = today - 1, value = 5000}}})
+  -- Large Glimmering Shard: 1g each -> 1 = 95s net (Profit 65s)
+  h.write_record('11084:0', {day = today, points = {{day = today - 1, value = 10000}}})
+  h.invalidate_cache()
+
+  local gear_parts = {
+    name = 'Green Iron Bracers',
+    output = {item_id = 88100, count = 1},
+    reagents = {{item_id = 88102, count = 3}},
+  }
+  local potion_parts = {
+    name = 'Healing Potion',
+    output = {item_id = 88101, count = 1},
+    reagents = {{item_id = 88102, count = 1}},
+  }
+
+  check('de craft: non-disenchantable item returns nil', search.recipe_disenchant(potion_parts) == nil)
+  local de = search.recipe_disenchant(gear_parts)
+  check('de craft: uncommon armor returns 3 outcomes sorted by probability',
+    de ~= nil and #de.outcomes == 3 and de.outcomes[1].item_id == 11083 and de.outcomes[2].item_id == 11082 and de.outcomes[3].item_id == 11084)
+  -- Expected gross: 0.75 * 3000 + 0.20 * 7500 + 0.05 * 10000 = 4250 -> net floor(4250 * 0.95) = 4037
+  check('de craft: expected net after 5% AH cut is 4037c', de.expected_net == 4037 and de.priced == 3 and de.unpriced == 0)
+
+  local de_lines = search.recipe_disenchant_lines(gear_parts)
+  check('de craft: 1 header + 3 outcome lines', de_lines ~= nil and #de_lines == 4)
+  local hdr = plain(de_lines[1])
+  local dust_line = plain(de_lines[2])
+  local ess_line = plain(de_lines[3])
+  local shard_line = plain(de_lines[4])
+  check('de craft: header shows avg value and expected profit',
+    hdr:find('Disenchant', 1, true) and hdr:find('40s 37c', 1, true) and hdr:find('Profit', 1, true) and hdr:find('10s 37c', 1, true) ~= nil)
+  check('de craft: dust line crosses zero (Loss 11s to Profit 8s)',
+    dust_line:find('75% Soul Dust (1-2)', 1, true) and dust_line:find('Loss 11s to Profit 8s', 1, true) ~= nil)
+  check('de craft: essence line shows profit range (Profit 17s 50c - 65s)',
+    ess_line:find('20% Greater Astral Essence (1-2)', 1, true) and ess_line:find('Profit 17s 50c - 65s', 1, true) ~= nil)
+  check('de craft: shard line shows single-qty profit (Profit 65s)',
+    shard_line:find('5% Large Glimmering Shard (1)', 1, true) and shard_line:find('Profit 65s', 1, true) ~= nil)
+
+  -- Tooltip includes disenchant section even when made item has no direct sell price yet
+  local tip_lines = {}
+  local tip = new_frame()
+  rawset(tip, 'AddLine', function(_, t) tinsert(tip_lines, plain(t)) end)
+  rawset(tip, 'AddDoubleLine', function(_, a, b) tinsert(tip_lines, plain(a) .. ' | ' .. plain(b)) end)
+  search.recipe_cost_tooltip(tip, gear_parts)
+  local tip_all = table.concat(tip_lines, '\n')
+  check('de craft: tooltip shows Disenchant section even when made item has no sell price',
+    tip_all:find('Disenchant (after 5% AH cut)', 1, true)
+    and tip_all:find('75% Soul Dust (1-2)', 1, true)
+    and tip_all:find('Loss 11s to Profit 8s', 1, true)
+    and tip_all:find('Expected avg | 40s 37c', 1, true)
+    and tip_all:find('Profit | 10s 37c', 1, true) ~= nil)
+
+  -- Unpriced shard marks expected profit as "at least" and shard as "no price yet"
+  h.data['11084:0'] = nil
+  h.invalidate_cache()
+  local partial_lines = search.recipe_disenchant_lines(gear_parts)
+  check('de craft: unpriced outcome shows no price yet and Profit at least on header',
+    plain(partial_lines[1]):find('Profit at least', 1, true) and plain(partial_lines[4]):find('no price yet', 1, true) ~= nil)
+
+  -- Professions window disenchant box shows for gear and hides for potion / crafting_cost off
+  if search.recipe_disenchant_box then
+    local schematic = {
+      name = 'Green Iron Bracers',
+      outputItemID = 88100,
+      quantityMin = 1,
+      reagentSlotSchematics = {{reagents = {{itemID = 88102}}, quantityRequired = 3}},
+    }
+    local orig_ts = rawget(G, 'C_TradeSkillUI')
+    rawset(G, 'C_TradeSkillUI', {GetRecipeSchematic = function() return schematic end})
+    local form = new_frame()
+    rawset(form, 'GetRecipeInfo', function() return {recipeID = 88100} end)
+    search.update_cost_line(form)
+    check('de craft: disenchant box shown on profession window for disenchantable gear',
+      search.recipe_disenchant_box.__shown == true and #search.recipe_disenchant_box.rows >= 4)
+
+    -- Hide when switching to non-disenchantable recipe
+    schematic = {
+      name = 'Healing Potion',
+      outputItemID = 88101,
+      quantityMin = 1,
+      reagentSlotSchematics = {{reagents = {{itemID = 88102}}, quantityRequired = 1}},
+    }
+    search.update_cost_line(form)
+    check('de craft: disenchant box hidden for non-disenchantable recipe',
+      search.recipe_disenchant_box.__shown == false)
+
+    -- Respects crafting_cost toggle
+    schematic = {
+      name = 'Green Iron Bracers',
+      outputItemID = 88100,
+      quantityMin = 1,
+      reagentSlotSchematics = {{reagents = {{itemID = 88102}}, quantityRequired = 3}},
+    }
+    aux.account_data.crafting_cost = false
+    search.update_cost_line(form)
+    check('de craft: disenchant box hidden when crafting_cost is off',
+      search.recipe_disenchant_box.__shown == false)
+    aux.account_data.crafting_cost = true
+    rawset(G, 'C_TradeSkillUI', orig_ts)
+  end
+
+  -- Cleanup
+  for _, k in ipairs{'88102:0', '11083:0', '11082:0', '11084:0'} do
+    h.data[k] = nil
+  end
+  h.invalidate_cache()
+  rawset(G, 'GetItemInfo', orig_get_item_info)
+end)
+
+try('crafting tab: profitable recipes, inventory tracking, and inline buying', function()
+  local aux = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local craft = loadstring("select(2, ...) 'aux.tabs.crafting'; return _M")('auxForever', addon)
+  local h = loadstring("select(2, ...) 'aux.core.history'; return _M")('auxForever', addon)
+  local today = h.today()
+  local function plain(t) return ((t or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')) end
+
+  local saved_globals = {}
+  local function setg(t, k, v) tinsert(saved_globals, {t, k, rawget(t, k)}); rawset(t, k, v) end
+
+  -- Tab placement: right beside Upgrades
+  check('crafting tab: tab 4, beside Upgrades', aux.tab_info[3].name == 'Upgrades' and aux.tab_info[4].name == 'Crafting')
+
+  -- Mock items: 2 herbs + 1 vial -> 2 recipes (1 profitable, 1 unprofitable) + 1 unlearned recipe
+  local mock_items = {
+    [89001] = {'Dreamfoil', '|cffffffff|Hitem:89001|h[Dreamfoil]|h|r', 1, 50, 1, 'Trade Goods', 'Herb', 20, '', 1, 100},
+    [89002] = {'Mountain Silversage', '|cffffffff|Hitem:89002|h[Mountain Silversage]|h|r', 1, 55, 1, 'Trade Goods', 'Herb', 20, '', 1, 100},
+    [89003] = {'Crystal Vial', '|cffffffff|Hitem:89003|h[Crystal Vial]|h|r', 1, 45, 1, 'Trade Goods', 'Other', 20, '', 1, 50},
+    [89010] = {'Greater Mana Potion', '|cffffffff|Hitem:89010|h[Greater Mana Potion]|h|r', 1, 55, 45, 'Consumable', 'Potion', 5, '', 1, 500},
+    [89011] = {'Bad Loss Potion', '|cffffffff|Hitem:89011|h[Bad Loss Potion]|h|r', 1, 55, 45, 'Consumable', 'Potion', 5, '', 1, 500},
+    [89012] = {'Unpriced Potion', '|cffffffff|Hitem:89012|h[Unpriced Potion]|h|r', 1, 55, 45, 'Consumable', 'Potion', 5, '', 1, 500},
+  }
+  local orig_get_item_info = rawget(G, 'GetItemInfo')
+  setg(G, 'GetItemInfo', function(arg1)
+    local id = tonumber(tostring(arg1):match('item:(%d+)') or arg1)
+    local m = id and mock_items[id]
+    if m then return unpack(m) end
+    if orig_get_item_info then return orig_get_item_info(arg1) end
+  end)
+
+  -- Mock inventory: 8 Dreamfoil, 12 Mountain Silversage, 0 Crystal Vial
+  local bag_counts = {[89001] = 8, [89002] = 12, [89003] = 0}
+  setg(C_Item, 'GetItemCount', function(id) return bag_counts[id] or 0 end)
+
+  -- Mock AH prices: Dreamfoil 10s, Silversage 20s, Vial 5s (vendor), Greater Mana Potion 1g (95s net), Bad Loss Potion 10s
+  h.write_record('89001:0', {day = today, points = {{day = today - 1, value = 1000}}})
+  h.write_record('89002:0', {day = today, points = {{day = today - 1, value = 2000}}})
+  aux.account_data.merchant_buy[89003] = '500#0'
+  h.write_record('89010:0', {day = today, points = {{day = today - 1, value = 10000}}})
+  h.write_record('89011:0', {day = today, points = {{day = today - 1, value = 1000}}})
+  h.invalidate_cache()
+
+  -- Mock C_TradeSkillUI for Alchemy (skillLine 171)
+  local schematics = {
+    [9001] = {
+      name = 'Greater Mana Potion', outputItemID = 89010, quantityMin = 1,
+      reagentSlotSchematics = {
+        {reagents = {{itemID = 89001}}, quantityRequired = 2},
+        {reagents = {{itemID = 89002}}, quantityRequired = 2},
+        {reagents = {{itemID = 89003}}, quantityRequired = 1},
+      },
+    },
+    [9002] = {
+      name = 'Bad Loss Potion', outputItemID = 89011, quantityMin = 1,
+      reagentSlotSchematics = {{reagents = {{itemID = 89001}}, quantityRequired = 2}},
+    },
+    [9003] = {
+      name = 'Unpriced Potion', outputItemID = 89012, quantityMin = 1,
+      reagentSlotSchematics = {{reagents = {{itemID = 89001}}, quantityRequired = 1}},
+    },
+    [9004] = {
+      name = 'Unlearned Elixir', outputItemID = 89010, quantityMin = 1,
+      reagentSlotSchematics = {{reagents = {{itemID = 89001}}, quantityRequired = 1}},
+    },
+  }
+  setg(G, 'C_TradeSkillUI', {
+    GetBaseProfessionInfo = function() return {professionID = 171, professionName = 'Alchemy'} end,
+    GetAllRecipeIDs = function() return {9001, 9002, 9003, 9004} end,
+    GetRecipeInfo = function(id) return {recipeID = id, learned = id ~= 9004} end,
+    GetRecipeSchematic = function(id) return schematics[id] end,
+  })
+
+  craft.saved().recipes = {}
+  craft.saved().profession = 'all'
+  craft.saved().min_profit = 1
+  craft.reset_bought()
+
+  check('crafting tab: scan_open_profession caches learned craftable recipes only', craft.scan_open_profession() == true)
+  local list, rc = craft.profitable_recipes(), craft.recipe_counts()
+  -- Greater Mana Potion: cost = 2*1000 + 2*2000 + 500 = 6500c; net = floor(10000*0.95) = 9500c; profit = 3000c
+  check('crafting tab: shows ONLY profitable recipes (excludes loss, unpriced, unlearned)',
+    #list == 1 and list[1].recipe_id == 9001 and list[1].cost == 6500 and list[1].net == 9500 and list[1].profit == 3000 and rc.total == 3 and rc.unprofitable == 1 and rc.unpriced == 1)
+  check('crafting tab: margin is computed accurately (~46%)', math.floor(list[1].margin + .5) == 46)
+
+  -- Component plan with craft_count = 5:
+  -- Dreamfoil: required 10, have 8 -> need 2 (buys only the extra 2!)
+  -- Mountain Silversage: required 10, have 12 -> need 0, status 'done' (green, buys none!)
+  -- Crystal Vial: required 5, have 0 -> need 5, vendor 5s each = 25s
+  local live = {
+    scanning = false,
+    loaded = {[89001] = true, [89002] = true, [89003] = true, [89010] = true},
+    tiers = {
+      [89001] = {{item_id = 89001, count = 20, commodity_unit_price = 1000, unit_buyout_price = 1000}},
+      [89002] = {{item_id = 89002, count = 20, commodity_unit_price = 2000, unit_buyout_price = 2000}},
+    },
+    auctions = {},
+    output_unit = 10000,
+  }
+  local plan = craft.build_component_plan(list[1].parts, 5, live, {}, false)
+  check('crafting tab: have 8 of 10 -> need only 2 and buy_qty == 2',
+    plan.rows[1].item_id == 89001 and plan.rows[1].required == 10 and plan.rows[1].have == 8 and plan.rows[1].need == 2 and plan.rows[1].buy_qty == 2 and plan.rows[1].buy_cost == 2000 and plan.rows[1].status == 'ah')
+  check('crafting tab: have 12 of 10 -> need 0 and status is done (no buy)',
+    plan.rows[2].item_id == 89002 and plan.rows[2].required == 10 and plan.rows[2].have == 12 and plan.rows[2].need == 0 and plan.rows[2].buy_qty == 0 and plan.rows[2].status == 'done')
+  check('crafting tab: vendor component marked vendor when no cheaper AH',
+    plan.rows[3].item_id == 89003 and plan.rows[3].need == 5 and plan.rows[3].status == 'vendor' and plan.rows[3].vendor_total == 2500)
+
+  -- Open tab, select recipe (no live AH scan), set craft count 5, verify UI & direct Buy button
+  aux.set_tab(4)
+  craft.select_recipe(9001, true)
+  -- Inject live tiers via scan mock: select_recipe(9001, true) leaves live_data empty, so test buy via live scan
+  local started_buys, confirmed_buys, cancelled_buys = {}, {}, 0
+  setg(C_AuctionHouse, 'StartCommoditiesPurchase', function(id, qty) tinsert(started_buys, {id = id, qty = qty}) end)
+  setg(C_AuctionHouse, 'ConfirmCommoditiesPurchase', function(id, qty) tinsert(confirmed_buys, {id = id, qty = qty}) end)
+  setg(C_AuctionHouse, 'CancelCommoditiesPurchase', function() cancelled_buys = cancelled_buys + 1 end)
+
+  -- Populate live_data by simulating scan_selected_recipe
+  local req_craft = loadstring("select(2, ...) 'aux.test.crafting'; return require")('auxForever', addon)
+  local scan_exports = req_craft 'aux.core.scan'
+  local orig_scan_start = rawget(scan_exports, 'start')
+  rawset(scan_exports, 'start', function(params)
+    params.on_auction({item_id = 89001, commodity = true, count = 20, commodity_unit_price = 1000, unit_buyout_price = 1000, buyout_price = 20000, own = false})
+    params.on_auction({item_id = 89002, commodity = true, count = 20, commodity_unit_price = 2000, unit_buyout_price = 2000, buyout_price = 40000, own = false})
+    params.on_auction({item_id = 89010, commodity = true, count = 5, commodity_unit_price = 10000, unit_buyout_price = 10000, buyout_price = 50000, own = false})
+    params.on_complete({})
+    return true
+  end)
+  craft.select_recipe(9001)
+  craft.set_craft_count(5)
+  rawset(scan_exports, 'start', orig_scan_start)
+
+  -- Verify UI row 1 has Buy 2 button, row 2 has green Have enough label (no buy button)
+  local row1, row2 = craft.component_rows[1], craft.component_rows[2]
+  check('crafting tab UI: row 1 button says Buy 2 for 8/10 inventory',
+    row1 and row1.buy_button.__shown == true and row1.buy_button:GetText() == 'Buy 2')
+  check('crafting tab UI: row 2 hides Buy button and shows green Have enough for 12/10 inventory',
+    row2 and row2.buy_button.__shown == false and row2.done_label.__shown == true and plain(row2.have_text:GetText()) == '12 / 10')
+
+  -- Attempting to buy Mountain Silversage (already have 12/10) does nothing
+  check('crafting tab: buy_component refuses to buy when inventory already has enough',
+    craft.buy_component(89002) == false and #started_buys == 0)
+
+  -- Clicking Buy 2 on Dreamfoil buys ONLY 2 units and flips row 1 to green done
+  local prev_confirm = aux.account_data.buy_confirm
+  aux.account_data.buy_confirm = false
+  row1.buy_button.__scripts.OnClick(row1.buy_button)
+  check('crafting tab: Buy 2 starts commodity purchase for exactly 2 units',
+    #started_buys == 1 and started_buys[1].id == 89001 and started_buys[1].qty == 2)
+  fire('COMMODITY_PRICE_UPDATED', 1000, 2000)
+  check('crafting tab: valid quote confirms purchase of 2 units',
+    #confirmed_buys == 1 and confirmed_buys[1].id == 89001 and confirmed_buys[1].qty == 2)
+  fire('COMMODITY_PURCHASE_SUCCEEDED')
+  check('crafting tab: after buying 2, Dreamfoil updates to 10/10 and flips to green Have enough',
+    row1.buy_button.__shown == false and row1.done_label.__shown == true and plain(row1.have_text:GetText()) == '10 / 10')
+
+  -- Increasing craft count to 6 now needs 2 more Dreamfoil (have 10/12) and 0 Silversage (have 12/12)
+  craft.set_craft_count(6)
+  check('crafting tab: raising craft count to 6 asks for 2 more Dreamfoil while Silversage stays ready',
+    row1.buy_button.__shown == true and row1.buy_button:GetText() == 'Buy 2' and row2.buy_button.__shown == false)
+
+  -- Price jump guard: quote above estimate cancels purchase and buys nothing
+  G.GetTime = function() return clock + 10 end
+  row1.buy_button.__scripts.OnClick(row1.buy_button)
+  local prev_confirms = #confirmed_buys
+  fire('COMMODITY_PRICE_UPDATED', 2000, 4000)
+  check('crafting tab: price jump cancels purchase without confirming',
+    cancelled_buys == 1 and #confirmed_buys == prev_confirms)
+  G.GetTime = function() return clock end
+
+  -- Cleanup
+  aux.account_data.buy_confirm = prev_confirm
+  aux.account_data.merchant_buy[89003] = nil
+  for _, k in ipairs{'89001:0', '89002:0', '89010:0', '89011:0'} do h.data[k] = nil end
+  h.invalidate_cache()
+  craft.select_recipe(nil)
+  craft.saved().recipes = {}
+  craft.reset_bought()
+  aux.set_tab(1)
+  for i = #saved_globals, 1, -1 do rawset(saved_globals[i][1], saved_globals[i][2], saved_globals[i][3]) end
 end)
 
 -- what players do while the auction house is still answering: a slow auction house that answers

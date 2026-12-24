@@ -406,14 +406,15 @@ local function press_right(f)
     if up then up(f, 'RightButton') end
 end
 
--- Y: the main action of the tab that is open, by tab number (Search 1, Sniper 2, Upgrades 3, Post 4,
--- Auctions 5, Bids 6). The buy
+-- Y: the main action of the tab that is open, by tab number (Search 1, Sniper 2, Upgrades 3,
+-- Crafting 4, Post 5, Auctions 6, Bids 7). The buy
 -- bar's button is Buy; since 0.8.2.1 build 7 one press buys (Buy, then Confirm with Confirm before
 -- buying on, 0.8.2.2: the same button, so Y presses it twice).
 local QUICK_ACTIONS = {
     function() return require('aux.gui.buy_bar').primary_button end,
     function() return require('aux.tabs.sniper').run_button end,
     function() return require('aux.tabs.upgrades').search_button end,
+    function() return require('aux.tabs.crafting').scan_button end,
     function() return require('aux.tabs.post').post_button end,
     function() return require('aux.tabs.auctions').cancel_button end,
     function() return require('aux.tabs.bids').buyout_button end,
@@ -667,7 +668,7 @@ end
 
 -- Post tab: X toggles "Hide from this list" for the selected item instead of right-clicking
 local function post_hide_checkbox()
-    if tabs._selected ~= 4 or root() ~= frame or menu_open() then return end
+    if tabs._selected ~= 5 or root() ~= frame or menu_open() then return end
     local cb = require('aux.tabs.post').hide_checkbox
     if cb and cb:IsVisible() and cb:IsEnabled() then return cb end
 end
@@ -707,7 +708,7 @@ local actions = {
     B = back,
     X = function()
         if menu_open() then return end
-        if tabs._selected == 4 and root() == frame then
+        if tabs._selected == 5 and root() == frame then
             if usable(focused) and in_top_bar(focused) then return end
             if usable(focused) and focused:IsObjectType('EditBox') and inside(focused, root()) then
                 press_right(focused)
@@ -828,7 +829,7 @@ local function hint_labels()
         -- a dropdown is a text box with SetOptions of its own (gui.dropdown)
         return rawget(f, 'SetOptions') and 'Open' or 'Type', b, 'Clear'
     end
-    if tabs._selected == 4 and root() == frame then
+    if tabs._selected == 5 and root() == frame then
         return 'Select', b, post_x
     end
     return 'Select', b, 'Right-click'
@@ -844,7 +845,7 @@ end
 
 -- Y's name: the tab's action. On Search Buy (one press buys since 0.8.2.1 build 7); on Sniper,
 -- Start or Stop.
-local Y_NAMES = {'Buy', 'Start', 'Search', 'Post', 'Cancel', 'Buyout'}
+local Y_NAMES = {'Buy', 'Start', 'Search', 'Scan', 'Post', 'Cancel', 'Buyout'}
 local function y_label()
     local row = root() == frame and not menu_open() and upgrades_row(focused)
     if row then
@@ -857,7 +858,7 @@ local function y_label()
     local button = quick_button()
     if not button then return end
     local text = button:GetText() or ''
-    if tabs._selected == 2 and text:find('^Stop') then return 'Stop' end
+    if (tabs._selected == 2 or tabs._selected == 4) and text:find('^Stop') then return 'Stop' end
     -- Confirm before buying on (0.8.2.2): the second press confirms
     if tabs._selected == 1 and text:find('^Confirm') then return 'Confirm' end
     return Y_NAMES[tabs._selected]

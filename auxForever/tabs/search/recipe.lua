@@ -4,6 +4,7 @@ local aux = require 'aux'
 local info = require 'aux.util.info'
 local money = require 'aux.util.money'
 local history = require 'aux.core.history'
+local disenchant = require 'aux.core.disenchant'
 local gui = require 'aux.gui'
 
 -- auxForever (0.4): recipe search. Forever has retail's profession window, which can tell an addon
@@ -289,6 +290,159 @@ function M.recipe_cost_text(parts)
     return profit and (text .. GAP .. profit) or text
 end
 
+local function format_prob(p)
+    return format('%g%%', aux.round(p * 1000) / 10)
+end
+
+local function format_qty(min_q, max_q)
+    if min_q == max_q then
+        return '(' .. min_q .. ')'
+    end
+    return '(' .. min_q .. '-' .. max_q .. ')'
+end
+
+-- Disenchant outcomes for a crafted item using latest AH prices (after the AH cut).
+-- Returns nil when the recipe makes no item or the made item cannot be disenchanted, plus an
+-- optional list of item IDs not yet cached by the client.
+function M.recipe_disenchant(parts)
+    local output = parts and parts.output
+    if not output then return end
+    local item_info = info.item(output.item_id)
+    if not item_info then
+        info.request_item(output.item_id)
+        return nil, {output.item_id}
+    end
+    local dist = disenchant.distribution(item_info.slot, item_info.quality, item_info.level)
+    if #dist == 0 then return end
+    sort(dist, function(a, b) return a.probability > b.probability end)
+
+    local count = max(1, output.count or 1)
+    local outcomes, pending = {}, nil
+    local expected_gross, priced, unpriced = 0, 0, 0
+    for _, event in ipairs(dist) do
+        local min_q = event.min_quantity * count
+        local max_q = event.max_quantity * count
+        local unit_price, age, age_seconds = history.latest(event.item_id .. ':0')
+        if not info.item(event.item_id) then
+            info.request_item(event.item_id)
+            pending = pending or {}
+            tinsert(pending, event.item_id)
+        end
+        local row = {
+            item_id = event.item_id,
+            probability = event.probability,
+            min_quantity = min_q,
+            max_quantity = max_q,
+            unit_price = unit_price,
+            age = age,
+            age_seconds = age_seconds,
+        }
+        if unit_price then
+            local unit_c = ceil(unit_price)
+            row.min_gross = unit_c * min_q
+            row.max_gross = unit_c * max_q
+            row.min_net = floor(row.min_gross * (1 - AUCTION_CUT))
+            row.max_net = floor(row.max_gross * (1 - AUCTION_CUT))
+            local avg_gross = unit_c * (min_q + max_q) / 2
+            row.avg_net = floor(avg_gross * (1 - AUCTION_CUT))
+            expected_gross = expected_gross + event.probability * avg_gross
+            priced = priced + 1
+        else
+            unpriced = unpriced + 1
+        end
+        tinsert(outcomes, row)
+    end
+    return {
+        outcomes = outcomes,
+        expected_gross = priced > 0 and expected_gross or nil,
+        expected_net = priced > 0 and floor(expected_gross * (1 - AUCTION_CUT)) or nil,
+        priced = priced,
+        unpriced = unpriced,
+    }, pending
+end
+
+-- Profit/loss text for one disenchant outcome (range when min_quantity ~= max_quantity).
+-- Falls back to net sale value when no reagent has a known price yet.
+local function de_delta_text(min_net, max_net, total, missing, has_cost)
+    if not min_net then
+        return aux.color.label.disabled('no price yet')
+    end
+    if not has_cost then
+        if min_net == max_net then
+            return money.to_string(min_net, true)
+        end
+        return money.to_string(min_net, true) .. ' - ' .. money.to_string(max_net, true)
+    end
+    local min_d = min_net - total
+    local max_d = max_net - total
+    if min_d == max_d then
+        if min_d >= 0 then
+            return aux.color.green(missing > 0 and 'Profit at most ' or 'Profit ') .. plain_money(min_d, aux.color.green)
+        end
+        return aux.color.red(missing > 0 and 'Loss at least ' or 'Loss ') .. plain_money(-min_d, aux.color.red)
+    end
+    if min_d >= 0 then
+        return aux.color.green(missing > 0 and 'Profit at most ' or 'Profit ')
+            .. plain_money(min_d, aux.color.green) .. aux.color.green(' - ') .. plain_money(max_d, aux.color.green)
+    elseif max_d < 0 then
+        return aux.color.red(missing > 0 and 'Loss at least ' or 'Loss ')
+            .. plain_money(-max_d, aux.color.red) .. aux.color.red(' - ') .. plain_money(-min_d, aux.color.red)
+    else
+        return aux.color.red(missing > 0 and 'Loss at least ' or 'Loss ') .. plain_money(-min_d, aux.color.red)
+            .. aux.color.label.enabled(' to ')
+            .. aux.color.green(missing > 0 and 'Profit at most ' or 'Profit ') .. plain_money(max_d, aux.color.green)
+    end
+end
+
+local function de_expected_profit_parts(de, total, missing, has_cost)
+    if not de.expected_net or not has_cost then return end
+    if de.unpriced > 0 and missing > 0 then
+        return
+    end
+    local delta = de.expected_net - total
+    if de.unpriced > 0 then
+        if delta >= 0 then
+            return aux.color.green('Profit at least'), plain_money(delta, aux.color.green)
+        end
+        return aux.color.red('Loss at most'), plain_money(-delta, aux.color.red)
+    end
+    if delta >= 0 then
+        return aux.color.green(missing > 0 and 'Profit at most' or 'Profit'), plain_money(delta, aux.color.green)
+    end
+    return aux.color.red(missing > 0 and 'Loss at least' or 'Loss'), plain_money(-delta, aux.color.red)
+end
+
+-- Display lines for the Professions window: expected average disenchant value + profit/loss,
+-- followed by each possible disenchant outcome and the profit/loss if it rolls that result.
+function M.recipe_disenchant_lines(parts)
+    local de, pending = recipe_disenchant(parts)
+    if not de then return nil, pending end
+    local total, missing = recipe_usual_cost(parts)
+    local has_cost = #parts.reagents == 0 or missing < #parts.reagents
+
+    local header = aux.color.label.enabled('Disenchant  ')
+    if not de.expected_net then
+        header = header .. aux.color.label.disabled('no price yet')
+    else
+        header = header .. aux.color.label.enabled('avg ') .. money.to_string(de.expected_net, true)
+            .. (de.unpriced > 0 and aux.color.label.disabled('+') or '')
+        local label, amount = de_expected_profit_parts(de, total, missing, has_cost)
+        if label then
+            header = header .. GAP .. label .. '  ' .. amount
+        end
+    end
+
+    local lines = {header}
+    for _, row in ipairs(de.outcomes) do
+        local name = info.display_name(row.item_id, true) or ('item ' .. row.item_id)
+        local left = '  ' .. aux.color.label.enabled(format_prob(row.probability) .. ' ')
+            .. name .. ' ' .. aux.color.label.enabled(format_qty(row.min_quantity, row.max_quantity))
+        local right = de_delta_text(row.min_net, row.max_net, total, missing, has_cost)
+        tinsert(lines, left .. '  ' .. right)
+    end
+    return lines, pending
+end
+
 -- 0.8.2 build 6 (Tyler: "% of usual" everywhere, "especially in crafting menus"): " (67%)" after a
 -- latest price, the share of the usual price in the colors of the Search tab's % of usual column, as
 -- on the tooltip's Value line; '' without a usual price or when the "% of usual" switch is off
@@ -351,22 +505,105 @@ function M.recipe_cost_tooltip(tooltip, parts)
         if not net then
             tooltip:AddDoubleLine(name, aux.color.label.disabled('no price yet'), 1, 1, 1, 1, 1, 1)
             tooltip:AddLine('Search for it at the auction house to learn its price.', r, g, b)
-            return
+        else
+            local age_str = history.short_age_text(age, age_seconds)
+            local tag = age_str and history.age_color(age, age_seconds)(age_str) or aux.color.label.enabled('?')
+            local share = share_of_usual(gross / output.count, output.item_id .. ':0')
+            tooltip:AddDoubleLine(name, tag .. share .. '  ' .. money.to_string(gross, true), 1, 1, 1, 1, 1, 1)
+            tooltip:AddDoubleLine('After ' .. AUCTION_CUT * 100 .. '% AH cut', money.to_string(net, true), r, g, b, 1, 1, 1)
+            local label, amount = profit_parts(parts, total, missing)
+            tooltip:AddDoubleLine(label, amount, 1, 1, 1, 1, 1, 1)
         end
-        local age_str = history.short_age_text(age, age_seconds)
-        local tag = age_str and history.age_color(age, age_seconds)(age_str) or aux.color.label.enabled('?')
-        local share = share_of_usual(gross / output.count, output.item_id .. ':0')
-        tooltip:AddDoubleLine(name, tag .. share .. '  ' .. money.to_string(gross, true), 1, 1, 1, 1, 1, 1)
-        tooltip:AddDoubleLine('After ' .. AUCTION_CUT * 100 .. '% AH cut', money.to_string(net, true), r, g, b, 1, 1, 1)
-        local label, amount = profit_parts(parts, total, missing)
-        tooltip:AddDoubleLine(label, amount, 1, 1, 1, 1, 1, 1)
+    end
+    local de = recipe_disenchant(parts)
+    if de then
+        local has_cost = #rows == 0 or missing < #rows
+        local r, g, b = aux.color.label.enabled()
+        tooltip:AddLine(' ')
+        tooltip:AddLine('Disenchant (after ' .. AUCTION_CUT * 100 .. '% AH cut)', 1, 1, 1)
+        for _, row in ipairs(de.outcomes) do
+            local name = info.display_name(row.item_id, true) or ('item ' .. row.item_id)
+            local left = format_prob(row.probability) .. ' ' .. name .. ' ' .. format_qty(row.min_quantity, row.max_quantity)
+            local right
+            if not row.unit_price then
+                right = aux.color.label.disabled('no price yet')
+            else
+                local age_str = history.short_age_text(row.age, row.age_seconds)
+                local tag = age_str and history.age_color(row.age, row.age_seconds)(age_str) or aux.color.label.enabled('?')
+                local delta = de_delta_text(row.min_net, row.max_net, total, missing, has_cost)
+                right = tag .. '  ' .. delta
+            end
+            tooltip:AddDoubleLine(left, right, 1, 1, 1, 1, 1, 1)
+        end
+        if de.expected_net then
+            local exp_label = de.unpriced > 0 and ('Expected avg, without ' .. de.unpriced .. ' unpriced') or 'Expected avg'
+            tooltip:AddDoubleLine(exp_label, money.to_string(de.expected_net, true) .. (de.unpriced > 0 and '+' or ''), r, g, b, 1, 1, 1)
+            local label, amount = de_expected_profit_parts(de, total, missing, has_cost)
+            if label then
+                tooltip:AddDoubleLine(label, amount, 1, 1, 1, 1, 1, 1)
+            end
+        end
     end
 end
 
 -- the line under Blizzard's reagent list (in the 20 pixel gap above any optional reagents), set
 -- when a recipe is shown (the form's Init), never per frame
 do
-    local line, line_parts
+    local line, de_box, line_parts
+    local pending_items = {}
+
+    local function hide_de_box()
+        if not de_box then return end
+        de_box:Hide()
+        if GameTooltip:IsOwned(de_box) then GameTooltip:Hide() end
+    end
+
+    local function place_de_box(form)
+        if not de_box then return end
+        de_box:ClearAllPoints()
+        local opt = type(form.OptionalReagents) == 'table' and form.OptionalReagents
+        if opt and opt:IsShown() then
+            de_box:SetPoint('TOPLEFT', opt, 'BOTTOMLEFT', 0, -6)
+        else
+            de_box:SetPoint('TOPLEFT', line, 'BOTTOMLEFT', 0, -4)
+        end
+    end
+
+    local function update_de_box(form)
+        if not de_box then return end
+        local de_lines, pending = recipe_disenchant_lines(line_parts)
+        if pending then
+            for _, item_id in ipairs(pending) do
+                pending_items[item_id] = true
+            end
+        end
+        if not de_lines then
+            hide_de_box()
+            return
+        end
+        place_de_box(form)
+        local max_w = 60
+        for i, text in ipairs(de_lines) do
+            local fs = de_box.rows[i]
+            if not fs then
+                fs = de_box:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
+                fs:SetPoint('TOPLEFT', 0, -(i - 1) * 15)
+                fs:SetJustifyH('LEFT')
+                de_box.rows[i] = fs
+            end
+            fs:SetText(text)
+            fs:Show()
+            max_w = max(max_w, (fs:GetStringWidth() or 0) + 8)
+        end
+        for i = #de_lines + 1, #de_box.rows do
+            de_box.rows[i]:Hide()
+        end
+        de_box:SetSize(max_w, #de_lines * 15)
+        de_box:Show()
+        if GameTooltip:IsOwned(de_box) then
+            de_box:GetScript('OnEnter')(de_box)
+        end
+    end
 
     local function update_line(form)
         -- 0.9 (FB-061, LLanwrst): allow hiding the Materials / profit line without affecting Search in aux
@@ -376,6 +613,7 @@ do
                 line:Hide()
                 if GameTooltip:IsOwned(line) then GameTooltip:Hide() end
             end
+            hide_de_box()
             return
         end
         local recipe = form.GetRecipeInfo and form:GetRecipeInfo()
@@ -383,11 +621,13 @@ do
         local reagents = type(form.Reagents) == 'table' and form.Reagents
         if not line_parts or #line_parts.reagents == 0 or (reagents and not reagents:IsShown()) then
             line:Hide()
+            hide_de_box()
             return
         end
         line.text:SetText(recipe_cost_text(line_parts))
         line:SetWidth(max(60, line.text:GetStringWidth() + 8))
         line:Show()
+        update_de_box(form)
         if GameTooltip:IsOwned(line) then
             line:GetScript('OnEnter')(line)
         end
@@ -402,8 +642,16 @@ do
             line_parts = nil
             line:Hide()
             if GameTooltip:IsOwned(line) then GameTooltip:Hide() end
+            hide_de_box()
         elseif type(form) == 'table' and form:IsShown() then
             update_line(form)
+        end
+    end
+
+    function M.on_recipe_item_info(item_id, success)
+        if item_id and pending_items[item_id] and success ~= false then
+            pending_items[item_id] = nil
+            refresh_cost_line()
         end
     end
 
@@ -411,6 +659,15 @@ do
         local form = ProfessionsFrame and ProfessionsFrame.CraftingPage and ProfessionsFrame.CraftingPage.SchematicForm
         if line or type(form) ~= 'table' or not form.Init then
             return
+        end
+        local function on_enter(self)
+            if not line_parts then return end
+            GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
+            recipe_cost_tooltip(GameTooltip, line_parts)
+            GameTooltip:Show()
+        end
+        local function on_leave()
+            GameTooltip:Hide()
         end
         line = CreateFrame('Frame', nil, form)
         line:SetHeight(14)
@@ -423,15 +680,21 @@ do
         line.text = line:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
         line.text:SetPoint('LEFT', 0, 0)
         line.text:SetJustifyH('LEFT')
-        line:SetScript('OnEnter', function(self)
-            if not line_parts then return end
-            GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
-            recipe_cost_tooltip(GameTooltip, line_parts)
-            GameTooltip:Show()
-        end)
-        line:SetScript('OnLeave', function() GameTooltip:Hide() end)
+        line:SetScript('OnEnter', on_enter)
+        line:SetScript('OnLeave', on_leave)
         line:Hide()
         M.recipe_cost_line = line
+
+        de_box = CreateFrame('Frame', nil, form)
+        de_box:SetHeight(14)
+        de_box:SetPoint('TOPLEFT', line, 'BOTTOMLEFT', 0, -4)
+        de_box:EnableMouse(true)
+        de_box.rows = {}
+        de_box:SetScript('OnEnter', on_enter)
+        de_box:SetScript('OnLeave', on_leave)
+        de_box:Hide()
+        M.recipe_disenchant_box = de_box
+
         hooksecurefunc(form, 'Init', function(self) update_line(self) end)
         if form:IsShown() then update_line(form) end
     end
@@ -499,6 +762,9 @@ do
         end)
         aux.event_listener('AUCTION_HOUSE_CLOSED', function()
             if button then button:Hide() end
+        end)
+        aux.event_listener('GET_ITEM_INFO_RECEIVED', function(item_id, success)
+            on_recipe_item_info(item_id, success)
         end)
     end
 end

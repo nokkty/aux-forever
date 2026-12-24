@@ -198,8 +198,8 @@ return function(env)
       -- switch tabs
       function()
         if not open then return end
-        -- every tab: Search 1, Sniper 2, Upgrades 3, Post 4, Auctions 5, Bids 6
-        tab = rnd(6)
+        -- every tab: Search 1, Sniper 2, Upgrades 3, Crafting 4, Post 5, Auctions 6, Bids 7
+        tab = rnd(7)
         aux.set_tab(tab)
         say('tab ' .. tab)
       end,
@@ -241,8 +241,8 @@ return function(env)
       -- the Post tab
       function()
         if not open then return end
-        tab = 4
-        aux.set_tab(4)
+        tab = 5
+        aux.set_tab(5)
         local keys = {'2835:0', '7101:0', '7102:of the wolf', '2836:0'}
         post.select_item(keys[rnd(#keys)])
       end,
@@ -259,8 +259,8 @@ return function(env)
       end,
       press_post,
       press_post,
-      function() if open and tab == 4 and post.selected_item then post.refresh_button_click() end end,
-      function() if open and tab == 4 then post.set_undercut_mode(rnd(2) == 1) end end,
+      function() if open and tab == 5 and post.selected_item then post.refresh_button_click() end end,
+      function() if open and tab == 5 then post.set_undercut_mode(rnd(2) == 1) end end,
       -- the Sniper
       function()
         if not open then return end
@@ -347,8 +347,8 @@ return function(env)
     end
     local function sell()
       if not open then return end
-      tab = 4
-      aux.set_tab(4)
+      tab = 5
+      aux.set_tab(5)
       local keys = {'2835:0', '7101:0', '7102:of the wolf', '2836:0'}
       post.select_item(keys[rnd(#keys)])
       server:ticks(rnd(60))
@@ -359,8 +359,8 @@ return function(env)
     -- pressed when its button is lit, and must name an auction of your own.
     local function manage()
       if not open then return end
-      tab = 5
-      aux.set_tab(5)
+      tab = 6
+      aux.set_tab(6)
       server:ticks(rnd(40))
       local what = rnd(4)
       if what == 1 then

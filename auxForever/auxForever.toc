@@ -60,6 +60,9 @@ tabs\upgrades\core.lua
 tabs\upgrades\frame.lua
 tabs\upgrades\weights.lua
 
+tabs\crafting\core.lua
+tabs\crafting\frame.lua
+
 tabs\post\core.lua
 tabs\post\frame.lua
 

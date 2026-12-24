@@ -124,7 +124,8 @@ TOOLTIP_DEFAULTS = {
 }
 function M.character_settings(saved)
     -- upgrades: the Upgrades tab's choices for this character (spec id, slot number, extra levels)
-    assign(saved, {bid_auction_ids = {}, tooltip = {}, upgrades = {}})
+    -- crafting: the Crafting tab's learned recipe cache and filter choices for this character
+    assign(saved, {bid_auction_ids = {}, tooltip = {}, upgrades = {}, crafting = {}})
     assign(saved.tooltip, TOOLTIP_DEFAULTS)
     return saved
 end

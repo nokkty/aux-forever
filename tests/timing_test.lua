@@ -50,7 +50,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 2 end)
     post.set_undercut_mode(opts.undercut or false)
-    aux.set_tab(4) -- Search 1, Sniper 2, Upgrades 3, Post 4
+    aux.set_tab(5) -- Search 1, Sniper 2, Upgrades 3, Crafting 4, Post 5
     return post
   end
 
@@ -723,7 +723,7 @@ return function(env)
     aux.set_tab(1)
     server:ticks(700) -- 70 seconds on another tab
     server.delay = 1
-    aux.set_tab(4)
+    aux.set_tab(5)
     post.select_item('2835:0')
     server:wait(listings_in(post), 50)
     server:ticks(3)
@@ -866,7 +866,7 @@ return function(env)
     check('closed mid-post: the post still went through', #server.posts == 1 and server:bag_count(2835) == 15)
     env.fire('AUCTION_HOUSE_SHOW')
     server:ticks(2)
-    aux.set_tab(4)
+    aux.set_tab(5)
     post.select_item('2835:0')
     server:wait(listings_in(post), 50)
     server:ticks(3)
@@ -971,7 +971,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 2 end)
     post.set_undercut_mode(false)
-    aux.set_tab(4)
+    aux.set_tab(5)
     server:ticks(2)
     post.select_item('4575:of the bandit')
     check('gear: the Bandit staff is its own item in the bag list', post.selected_item and post.selected_item.key == '4575:of the bandit')
@@ -1159,7 +1159,7 @@ return function(env)
     G.SetOverrideBindingClick, G.ClearOverrideBindings, G.InCombatLockdown = function() end, function() end, function() return false end
     G.InputUtil = {IsGamepadUIEnabled = function() return true end}
     aux_frame:Hide(); aux_frame:Show()
-    aux.set_tab(4)
+    aux.set_tab(5)
     -- as in the game: Post is faded while the addon has a reason (the harness's IsEnabled is always true)
     rawset(post.post_button, 'IsVisible', function() return true end)
     rawset(post.post_button, 'IsEnabled', function() return post.selected_item ~= nil and not post.disabled_reason() end)
@@ -1256,7 +1256,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 2 end)
     post.set_undercut_mode(false)
-    aux.set_tab(4) -- Post
+    aux.set_tab(5) -- Post
     server:ticks(2)
     post.select_item('4585:of the wolf')
     check('R-02 post: the Wolf staff is selected', post.selected_item and post.selected_item.key == '4585:of the wolf')
@@ -1747,7 +1747,7 @@ return function(env)
     server.listings[4590] = {{price = 11500, quantity = 1, version = 401}, {price = 15000, quantity = 1, version = 402}}
     server.bag = {{id = 4590, count = 1, version = 402}}
     server:install()
-    aux.set_tab(4) -- Post
+    aux.set_tab(5) -- Post
     server:ticks(2)
     post.select_item('4590:of the wolf')
     check('leave post: the staff is selected and its listings are on their way', post.selected_item ~= nil and server:pending() > 0)
@@ -2138,7 +2138,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 1 end)
     post.set_undercut_mode(false)
-    aux.set_tab(4) -- Post (3 before the Upgrades tab)
+    aux.set_tab(5) -- Post (3 before Upgrades, 4 before Crafting)
     local function ready_for(key)
       return function() return aux.status_bar.done and post.selected_item and post.selected_item.key == key end
     end
@@ -2194,7 +2194,7 @@ return function(env)
     end
     rawset(post.duration_dropdown, 'GetIndex', function() return 1 end)
     post.set_undercut_mode(false)
-    aux.set_tab(4)
+    aux.set_tab(5)
     local function ready_for(key)
       return function() return aux.status_bar.done and post.selected_item and post.selected_item.key == key end
     end
