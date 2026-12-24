@@ -63,6 +63,9 @@ tabs\upgrades\weights.lua
 tabs\crafting\core.lua
 tabs\crafting\frame.lua
 
+tabs\flip\core.lua
+tabs\flip\frame.lua
+
 tabs\post\core.lua
 tabs\post\frame.lua
 

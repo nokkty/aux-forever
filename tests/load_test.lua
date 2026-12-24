@@ -767,7 +767,7 @@ try('undercut mode', function()
   -- Tyler (2026-10-17, FB-018): once a player picks Undercut it stays for every post until the
   -- auction house closes, through other tabs and other items
   post.set_undercut_mode(true)
-  aux.set_tab(1); aux.set_tab(5); aux.set_tab(6); aux.set_tab(5)
+  aux.set_tab(1); aux.set_tab(6); aux.set_tab(7); aux.set_tab(6)
   check('undercut mode stays on through other tabs until the auction house closes', aux.account_data.post_undercut == true)
   fire('AUCTION_HOUSE_SHOW')
 
@@ -1060,7 +1060,7 @@ try('post auto price', function()
   check('loading the item again starts at the lowest again', post.get_unit_buyout_price() == 240)
 
   -- the status bar is gold once the listings are in, and back to normal on leaving the tab
-  aux.set_tab(5) -- Search, Sniper, Upgrades, Crafting, Post
+  aux.set_tab(6) -- Search, Sniper, Upgrades, Crafting, Flip, Post
   post.update_item(item)
   check('post: gold once the listings are in', aux.status_bar.done == true)
   local plain = function(t) return ((t or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')) end
@@ -1070,7 +1070,7 @@ try('post auto price', function()
   C_AuctionHouse.CalculateCommodityDeposit = stub_deposit
   check('deposit shown as money going out', plain(post.deposit.__text):find('^%-') ~= nil and plain(post.deposit_label.__text):find('^Deposit') ~= nil)
   check('you get shown in green', post.net_summary.__text:upper():find(pick('4DCC66', '6FD39A'), 1, true) ~= nil)
-  aux.set_tab(6)
+  aux.set_tab(7)
   check('post: leaving the tab ends gold', aux.status_bar.done == false)
   post.selected_item = nil
   rawset(scan_exports, 'start', real_start)
@@ -2424,7 +2424,7 @@ try('auctions tab: undercut check', function()
   local real_sold = Enum.AuctionStatus
   rawset(Enum, 'AuctionStatus', {Active = 0, Sold = 1})
 
-  aux.set_tab(6) -- Search, Sniper, Upgrades, Crafting, Post, Auctions
+  aux.set_tab(7) -- Search, Sniper, Upgrades, Crafting, Flip, Post, Auctions
   check('auctions: fourth tab', auctions.frame.__shown)
   run(60)
   local by_id = {}
@@ -2451,12 +2451,12 @@ try('auctions tab: undercut check', function()
   check('auctions: tied and lowest auctions are left alone', #cancels == 1)
 
   -- opening the tab again soon does not read the prices again
-  aux.set_tab(1); aux.set_tab(6)
+  aux.set_tab(1); aux.set_tab(7)
   run(20)
   check('auctions: no new check within two minutes', searches == 3)
   -- an auction posted since then is checked when the tab opens, without waiting two minutes
   tinsert(owned, {auctionID = 9005, itemKey = {itemID = 104, itemSuffix = 0, itemLevel = 0}, itemLink = link(104, 'Native Robe'), status = 0, quantity = 1, timeLeft = 3, buyoutAmount = 3500})
-  aux.set_tab(1); aux.set_tab(6)
+  aux.set_tab(1); aux.set_tab(7)
   run(40)
   check('auctions: a newly posted auction is checked at once', searches == 7)
   aux.set_tab(1)
@@ -2490,7 +2490,7 @@ try('auctions tab: every auction on its own row, cancels the auction house confi
   local real_status = Enum.AuctionStatus
   rawset(Enum, 'AuctionStatus', {Active = 0, Sold = 1})
 
-  aux.set_tab(6)
+  aux.set_tab(7)
   run(60)
   local listing = auctions.listing
   check('auctions: five auctions, five rows', #listing.records == 5 and listing.rowInfo.numDisplayRows == 5)
@@ -3723,7 +3723,7 @@ try('clicks 0.5', function()
   local button = 'RightButton'
   set(G, 'GetMouseButtonClicked', function() return button end)
   local used
-  aux.set_tab(5) -- Post
+  aux.set_tab(6) -- Post
   local post_tab = aux.get_tab()
   local real_post_use = post_tab.USE_ITEM
   post_tab.USE_ITEM = function(id, suffix) used = id .. ':' .. suffix end
@@ -3738,7 +3738,7 @@ try('clicks 0.5', function()
   -- on the Auctions tab a right-click searches it when right_click_post is off
   local prev_rcp = aux.account_data.right_click_post
   aux.account_data.right_click_post = false
-  aux.set_tab(6) -- Auctions
+  aux.set_tab(7) -- Auctions
   executed = 0
   shortcut.on_post_item(location)
   check('FB-002: right-click a bag item on another tab searches it', aux.get_tab().name == 'Search' and executed == 1)
@@ -3772,7 +3772,7 @@ try('clicks 0.5', function()
   post.buyout_listing.handlers.OnClick(post.buyout_listing, data, nil, 'LeftButton')
   check('clicks: clicking the chosen price again lets go of it', post.get_buyout_selection() == nil)
   post.buyout_listing.handlers.OnClick(post.buyout_listing, data, nil, 'LeftButton')
-  aux.set_tab(5) -- Post
+  aux.set_tab(6) -- Post
   executed = 0
   post.buyout_listing.handlers.OnClick(post.buyout_listing, data, nil, 'RightButton')
   check('clicks: right-click a price row searches the item', aux.get_tab().name == 'Search' and search.search_box:GetText() == 'linen cloth/exact')
@@ -3887,7 +3887,7 @@ try('0.5 build 1 fixes', function()
 
   -- right-click a Post price row raised "attempt to index global 'selected_item'": leaving the Post
   -- tab clears it before the name was read
-  aux.set_tab(5)
+  aux.set_tab(6)
   post.selected_item = {key = '7101:0', item_id = 7101, name = 'Linen Cloth', quality = 1, count = 20, max_stack = 20, commodity = true}
   local ok, err = pcall(post.buyout_listing.handlers.OnClick, post.buyout_listing, {record = {unit_price = 12, count = 5}}, nil, 'RightButton')
   check('build 1: right-click a Post price row works from the Post tab', ok and aux.get_tab().name == 'Search' and search.search_box:GetText() == 'linen cloth/exact')
@@ -4003,7 +4003,7 @@ try('0.5 build 3 results', function()
   local link = '|cffffffff|Hitem:7101::::::0:0|h[Linen Cloth]|h|r'
   set(C_Item, 'GetItemLink', function() return link end)
   set(G, 'GetItemInfo', function(x) local id = tonumber(tostring(x):match('item:(%d+)') or x); if id == 7101 then return 'Linen Cloth', link, 1, 5, 1, 'Trade Goods', 'Cloth', 20, '', 1, 10 end end)
-  aux.set_tab(5)
+  aux.set_tab(6)
   shortcut.on_post_item({IsValid = function() return true end})
   check('build 3: the right-clicked item is taken back from Blizzard\'s Sell tab (unlocked)', cleared == 1)
 
@@ -4526,7 +4526,7 @@ try('gamepad: the D-pad, A, B, LB and RB move around aux', function()
   check('gamepad nav: X on a text box clears it, as a right-click does', box:GetText() == '')
 
   -- X on the Post tab ticks "Hide from this list" instead of right-clicking
-  aux_env.set_tab(5)
+  aux_env.set_tab(6)
   local hide_cb = require('aux.tabs.post').hide_checkbox
   local hide_clicks, hide_checked, hide_visible = 0, false, true
   rawset(hide_cb, 'Click', function(_, button) if button == 'LeftButton' then hide_clicks = hide_clicks + 1; hide_checked = not hide_checked end end)
@@ -4555,13 +4555,14 @@ try('gamepad: the D-pad, A, B, LB and RB move around aux', function()
   rawset(hide_cb, 'Click', nil); rawset(hide_cb, 'IsVisible', nil); rawset(hide_cb, 'IsEnabled', nil); rawset(hide_cb, 'GetChecked', nil)
   aux_env.set_tab(1)
 
-  -- Y: the tab's main action (Search 1: Buy, Sniper 2: Start, Upgrades 3: Search, Crafting 4: Scan, Post 5: Post)
+  -- Y: the tab's main action (Search 1: Buy, Sniper 2: Start, Upgrades 3: Search, Crafting 4: Scan, Flip 5: Scan, Post 6: Post)
   local pressed = {}
   local quick = {
     require('aux.gui.buy_bar').primary_button,
     require('aux.tabs.sniper').run_button,
     require('aux.tabs.upgrades').search_button,
     require('aux.tabs.crafting').scan_button,
+    require('aux.tabs.flip').scan_button,
     require('aux.tabs.post').post_button,
     require('aux.tabs.auctions').cancel_button,
     require('aux.tabs.bids').buyout_button,
@@ -4572,23 +4573,23 @@ try('gamepad: the D-pad, A, B, LB and RB move around aux', function()
     -- lit, as when there is something to buy, post or cancel (a stub button now knows when it is faded)
     rawset(b, 'IsEnabled', function() return true end)
   end
-  for i = 1, 7 do
+  for i = 1, 8 do
     aux_env.set_tab(i)
     pad('Y')
   end
-  check('gamepad nav: Y buys on Search, starts the Sniper, posts on Post', pressed[1] == 1 and pressed[2] == 1 and pressed[5] == 1)
-  check('gamepad nav: Y searches on Upgrades and scans on Crafting', pressed[3] == 1 and pressed[4] == 1)
-  check('gamepad nav: Y cancels on Auctions and buys out on Bids', pressed[6] == 1 and pressed[7] == 1)
-  aux_env.set_tab(5)
-  rawset(quick[5], 'IsVisible', function() return false end)
+  check('gamepad nav: Y buys on Search, starts the Sniper, posts on Post', pressed[1] == 1 and pressed[2] == 1 and pressed[6] == 1)
+  check('gamepad nav: Y searches on Upgrades and scans on Crafting and Flip', pressed[3] == 1 and pressed[4] == 1 and pressed[5] == 1)
+  check('gamepad nav: Y cancels on Auctions and buys out on Bids', pressed[7] == 1 and pressed[8] == 1)
+  aux_env.set_tab(6)
+  rawset(quick[6], 'IsVisible', function() return false end)
   pad('Y')
-  check('gamepad nav: Y does nothing when the action is not shown (no item picked)', pressed[5] == 1)
-  rawset(quick[5], 'IsVisible', function() return true end)
+  check('gamepad nav: Y does nothing when the action is not shown (no item picked)', pressed[6] == 1)
+  rawset(quick[6], 'IsVisible', function() return true end)
   local cover = CreateFrame('Frame', nil, layout)
   cover:SetFrameStrata('DIALOG')
   place(CreateFrame('Button', nil, cover), 2000, 300)
   pad('Y')
-  check('gamepad nav: Y does nothing while a popup is open', pressed[5] == 1)
+  check('gamepad nav: Y does nothing while a popup is open', pressed[6] == 1)
   cover:Hide()
   for _, b in ipairs(quick) do rawset(b, 'Click', nil); rawset(b, 'IsVisible', nil); rawset(b, 'IsEnabled', nil) end
   aux_env.set_tab(1)
@@ -4864,7 +4865,7 @@ try('gamepad: button hints', function()
     return f
   end
   local aux_frame = aux_env.frame
-  aux_env.set_tab(6)
+  aux_env.set_tab(7)
   aux_frame:Hide(); aux_frame:Show()
   local hints = aux_env.gamepad_hints()
   local function label(key) local item = hints.items[key] return item.label.__shown and item.label:GetText() or nil end
@@ -4898,7 +4899,7 @@ try('gamepad: button hints', function()
   gui.dropdown_menu:Hide(); rawset(dropdown, 'HasFocus', nil)
 
   -- Post tab hints: X says Hide / Unhide when Hide from this list is available, Clear on an EditBox
-  aux_env.set_tab(5)
+  aux_env.set_tab(6)
   local post_hide = require('aux.tabs.post').hide_checkbox
   local post_hide_visible, post_hide_checked = true, false
   rawset(post_hide, 'IsVisible', function() return post_hide_visible end)
@@ -4914,7 +4915,7 @@ try('gamepad: button hints', function()
   aux_env.gamepad_set_focus(box); aux_env.update_hints()
   check('hints: on a Post text box, X still says Clear', label('X') == 'Clear')
   rawset(post_hide, 'IsVisible', nil); rawset(post_hide, 'IsEnabled', nil); rawset(post_hide, 'GetChecked', nil)
-  aux_env.set_tab(6)
+  aux_env.set_tab(7)
   aux_env.gamepad_set_focus(b1); aux_env.update_hints()
 
   -- Y: named for the tab's action (Auctions: Cancel), only while its button can be pressed
@@ -6105,7 +6106,7 @@ try('0.8.2: nothing stops a Full scan by itself', function()
   sniper.stop()
 
   -- the Auctions tab opens and would check prices
-  a.set_tab(6)
+  a.set_tab(7)
   for _ = 1, 100 do tick() end
   check('fb037: the Auctions tab\'s price check waits too', scan.is_full_scan() and auctions.checking == nil)
 
@@ -6710,7 +6711,7 @@ try('upgrades tab: search, score and list upgrades', function()
   local filter_util = require 'aux.util.filter'
   local scan_exports = require 'aux.core.scan'
 
-  check('upgrades tab: tab 3, between Sniper and Crafting', aux_env.tab_info[2].name == 'Sniper' and aux_env.tab_info[3].name == 'Upgrades' and aux_env.tab_info[4].name == 'Crafting' and aux_env.tab_info[5].name == 'Post' and #aux_env.tab_info == 7)
+  check('upgrades tab: tab 3, between Sniper and Crafting', aux_env.tab_info[2].name == 'Sniper' and aux_env.tab_info[3].name == 'Upgrades' and aux_env.tab_info[4].name == 'Crafting' and aux_env.tab_info[5].name == 'Flip' and aux_env.tab_info[6].name == 'Post' and #aux_env.tab_info == 8)
 
   -- every slot's search text is valid in aux's search language, with a category, "usable", and the 25% level floor
   local bad = {}
@@ -8400,7 +8401,7 @@ try('0.9 build 2: FB-062 right-click bag item to Post (and tab_index_by_name)', 
   local shortcut = loadstring("select(2, ...) 'aux.core.shortcut'; return _M")('auxForever', addon)
   local post = loadstring("select(2, ...) 'aux.tabs.post'; return _M")('auxForever', addon)
   local search = loadstring("select(2, ...) 'aux.tabs.search'; return _M")('auxForever', addon)
-  check('FB-062: tab_index_by_name finds Post and Search', a.tab_index_by_name('Search') == 1 and a.tab_index_by_name('Crafting') == 4 and a.tab_index_by_name('Post') == 5)
+  check('FB-062: tab_index_by_name finds Post and Search', a.tab_index_by_name('Search') == 1 and a.tab_index_by_name('Crafting') == 4 and a.tab_index_by_name('Flip') == 5 and a.tab_index_by_name('Post') == 6)
   local was_shown = a.frame.__shown
   a.frame.__shown = true
   local real_btn = G.GetMouseButtonClicked
@@ -11555,6 +11556,132 @@ try('crafting tab: profitable recipes, inventory tracking, and inline buying', f
   craft.reset_bought()
   aux.set_tab(1)
   for i = #saved_globals, 1, -1 do rawset(saved_globals[i][1], saved_globals[i][2], saved_globals[i][3]) end
+end)
+
+try('flip tab: vendor flip detection, margin filtering, earnings totals, and buying', function()
+  local aux = loadstring("select(2, ...) 'aux'; return _M")('auxForever', addon)
+  local flip = loadstring("select(2, ...) 'aux.tabs.flip'; return _M")('auxForever', addon)
+  local req_flip = loadstring("select(2, ...) 'aux.test.flip'; return require")('auxForever', addon)
+  local scan_exports = req_flip 'aux.core.scan'
+  local function plain(t) return ((t or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('FONT_COLOR_CODE_CLOSE', '')) end
+
+  local saved_g = {}
+  local function setg(t, k, v) tinsert(saved_g, {t, k, rawget(t, k)}); rawset(t, k, v) end
+
+  check('flip tab: tab 5, beside Crafting', aux.tab_info[4].name == 'Crafting' and aux.tab_info[5].name == 'Flip')
+  check('flip tab: unit_margin and qualifies_unit math',
+    flip.unit_margin(80, 100) == 25 and flip.qualifies_unit(80, 100, 25) and not flip.qualifies_unit(80, 100, 26) and not flip.qualifies_unit(100, 100, 0))
+
+  -- Mock items:
+  -- 91001: Heavy Leather (commodity, vendor 1s = 100c): 15 @ 70c (+42.9%), 10 @ 85c (+17.6%), 50 @ 120c (above vendor)
+  -- 91002: Rusty Sword (gray/poor gear, vendor 1g = 10000c): 2 auctions @ 60s and 75s, 1 @ 1g 10s (above vendor)
+  -- 91003: Overpriced Herb (vendor 50c): minPrice 200c -> skipped during browse!
+  local mock_items = {
+    [91001] = {'Heavy Leather', '|cffffffff|Hitem:91001|h[Heavy Leather]|h|r', 1, 25, 1, 'Trade Goods', 'Leather', 20, '', 1, 100},
+    [91002] = {'Rusty Sword', '|cff9d9d9d|Hitem:91002|h[Rusty Sword]|h|r', 0, 30, 1, 'Weapon', 'Sword', 1, 'INVTYPE_WEAPON', 1, 10000},
+    [91003] = {'Overpriced Herb', '|cffffffff|Hitem:91003|h[Overpriced Herb]|h|r', 1, 20, 1, 'Trade Goods', 'Herb', 20, '', 1, 50},
+  }
+  local orig_get_item_info = rawget(G, 'GetItemInfo')
+  setg(G, 'GetItemInfo', function(arg1)
+    local id = tonumber(tostring(arg1):match('item:(%d+)') or arg1)
+    local m = id and mock_items[id]
+    if m then return unpack(m) end
+    if orig_get_item_info then return orig_get_item_info(arg1) end
+  end)
+
+  local prev_margin, prev_profit, prev_confirm = aux.account_data.flip_margin, aux.account_data.flip_min_profit, aux.account_data.buy_confirm
+  aux.account_data.flip_margin = 10
+  aux.account_data.flip_min_profit = 100
+  aux.account_data.buy_confirm = false
+  flip.reset_state()
+
+  local opened_ids = {}
+  setg(scan_exports, 'read_item', function(item_key)
+    tinsert(opened_ids, item_key.itemID)
+    if item_key.itemID == 91001 then
+      return {
+        {item_id = 91001, commodity = true, count = 15, commodity_unit_price = 70, unit_buyout_price = 70, buyout_price = 1050, own = false},
+        {item_id = 91001, commodity = true, count = 10, commodity_unit_price = 85, unit_buyout_price = 85, buyout_price = 850, own = false},
+        {item_id = 91001, commodity = true, count = 50, commodity_unit_price = 120, unit_buyout_price = 120, buyout_price = 6000, own = false},
+      }
+    elseif item_key.itemID == 91002 then
+      return {
+        {item_id = 91002, commodity = false, auction_id = 91021, count = 1, unit_buyout_price = 6000, buyout_price = 6000, own = false, item_key = '91002:0'},
+        {item_id = 91002, commodity = false, auction_id = 91022, count = 1, unit_buyout_price = 7500, buyout_price = 7500, own = false, item_key = '91002:0'},
+        {item_id = 91002, commodity = false, auction_id = 91023, count = 1, unit_buyout_price = 11000, buyout_price = 11000, own = false, item_key = '91002:0'},
+      }
+    end
+    return {}
+  end)
+  setg(scan_exports, 'start', function(params)
+    if params.on_item_list then
+      params.on_item_list({
+        {itemKey = {itemID = 91001, itemLevel = 0, itemSuffix = 0}, totalQuantity = 75, minPrice = 70},
+        {itemKey = {itemID = 91002, itemLevel = 0, itemSuffix = 0}, totalQuantity = 3, minPrice = 6000},
+        {itemKey = {itemID = 91003, itemLevel = 0, itemSuffix = 0}, totalQuantity = 20, minPrice = 200},
+      })
+    end
+    if params.on_complete then params.on_complete({}) end
+    return true
+  end)
+
+  aux.set_tab(5)
+  flip.start_scan()
+
+  -- Overpriced item (91003) was skipped without opening; 91001 and 91002 were opened
+  check('flip tab: browse opens only below-vendor candidates (including poor/gray items)', #opened_ids == 2)
+  local list, tot = flip.flip_list(), flip.flip_totals()
+  -- Sword: 2 units, cost 13500c, vendor 20000c, profit 6500c
+  -- Leather: 25 units (excludes 50 @ 120c), cost 1900c, vendor 2500c, profit 600c
+  -- Combined: 2 flips, 27 units, cost 15400c, vendor 22500c, profit 7100c
+  check('flip tab: lists qualifying flips sorted by profit descending',
+    #list == 2 and list[1].item_id == 91002 and list[1].buy_qty == 2 and list[1].total_profit == 6500
+    and list[2].item_id == 91001 and list[2].buy_qty == 25 and list[2].buy_cost == 1900 and list[2].total_profit == 600)
+  check('flip tab: totals show total units, cost, vendor payout, and earnings',
+    tot.items == 2 and tot.units == 27 and tot.cost == 15400 and tot.vendor == 22500 and tot.profit == 7100
+    and plain(flip.banner_left:GetText()):find('Earn 71s', 1, true) ~= nil)
+
+  -- Raising min margin to 25% drops the 85c leather tier (+17.6%) live, keeping only the 15 @ 70c (+42.9%)!
+  flip.set_min_margin(25)
+  list, tot = flip.flip_list(), flip.flip_totals()
+  check('flip tab: raising min margin to 25% filters out 85c tier live (keeps 15 @ 70c = 4s 50c profit)',
+    list[2].buy_qty == 15 and list[2].buy_cost == 1050 and list[2].total_profit == 450)
+
+  -- Restore margin to 10% and test buying both commodity (all 25 in 1 click) and gear (1 auction per click)
+  flip.set_min_margin(10)
+  local started_c, confirmed_c, cancelled_c, placed_bids = {}, {}, 0, {}
+  setg(C_AuctionHouse, 'StartCommoditiesPurchase', function(id, qty) tinsert(started_c, {id = id, qty = qty}) end)
+  setg(C_AuctionHouse, 'ConfirmCommoditiesPurchase', function(id, qty) tinsert(confirmed_c, {id = id, qty = qty}) end)
+  setg(C_AuctionHouse, 'CancelCommoditiesPurchase', function() cancelled_c = cancelled_c + 1 end)
+  setg(req_flip 'aux', 'place_bid', function(aid, amount, on_ok)
+    tinsert(placed_bids, {aid = aid, amount = amount})
+    if on_ok then on_ok() end
+  end)
+
+  -- Buy all 25 qualifying leather in one click
+  local leather_key = flip.flip_list()[2].key
+  check('flip tab: buy_flip buys all 25 qualifying commodity units in one click',
+    flip.buy_flip(leather_key) == true and #started_c == 1 and started_c[1].qty == 25)
+  fire('COMMODITY_PRICE_UPDATED', 76, 1900)
+  check('flip tab: valid quote confirms purchase of all 25 units', #confirmed_c == 1 and confirmed_c[1].qty == 25)
+  fire('COMMODITY_PURCHASE_SUCCEEDED')
+  check('flip tab: commodity flip removed after buying all qualifying tiers and session profit tracked',
+    #flip.flip_list() == 1 and flip.session_totals().units == 25 and flip.session_totals().profit == 600)
+
+  -- Buy Next buys the cheapest qualifying Rusty Sword (60s -> 40s profit), leaving 1 sword (75s -> 25s profit)
+  G.GetTime = function() return clock + 10 end
+  check('flip tab: Buy Next buys cheapest qualifying sword auction', flip.buy_next() == true and #placed_bids == 1 and placed_bids[1].aid == 91021 and placed_bids[1].amount == 6000)
+  check('flip tab: 1 qualifying sword remains (25s profit) and session profit is 46s',
+    #flip.flip_list() == 1 and flip.flip_list()[1].buy_qty == 1 and flip.flip_list()[1].total_profit == 2500 and flip.session_totals().profit == 4600)
+  G.GetTime = function() return clock end
+
+  -- Cleanup
+  aux.account_data.flip_margin = prev_margin
+  aux.account_data.flip_min_profit = prev_profit
+  aux.account_data.buy_confirm = prev_confirm
+  flip.reset_state()
+  aux.set_tab(1)
+  for i = #saved_g, 1, -1 do rawset(saved_g[i][1], saved_g[i][2], saved_g[i][3]) end
 end)
 
 -- what players do while the auction house is still answering: a slow auction house that answers
